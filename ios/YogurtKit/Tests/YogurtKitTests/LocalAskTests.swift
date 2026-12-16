@@ -44,6 +44,18 @@ private func library() throws -> Store {
 }
 
 @Suite struct LocalAskTests {
+    @Test func aFolderScopeCoversItsSubfolders() throws {
+        let store = try library()
+        try store.apply(changes("""
+        [{"entity":"folder","id":"f2","record":{"id":"f2","name":"Hiring","createdAt":2,"parentId":"f1"}},
+         {"entity":"folderMembers","id":"f2","record":{"folderId":"f2","meetingIds":["hire"]}}]
+        """), cursor: 10)
+        let parent = LocalAsk.passages(for: "engineers", scope: AskScope(folderId: "f1"), in: store)
+        #expect(parent.contains { $0.meetingId == "hire" })
+        let child = LocalAsk.passages(for: "acme renewal", scope: AskScope(folderId: "f2"), in: store)
+        #expect(child.allSatisfy { $0.meetingId == "hire" })
+    }
+
     @Test func picksThePassagesThatMatchTheQuestionNotEveryWord() throws {
         // "budget" is a word of the question, not every word: the meeting is still found, with its transcript part
         let passages = LocalAsk.passages(for: "What did we decide about the Acme budget?", scope: nil, in: try library())

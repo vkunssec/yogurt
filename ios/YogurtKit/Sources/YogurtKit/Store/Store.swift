@@ -21,16 +21,16 @@ public final class Store {
         // no stored data to carry over before 1.0: version 0 is a new file
         let version = try db.query("PRAGMA user_version").first?.first?.int ?? 0
         // a file from a newer build (the app went back a version): reading it as this one could lose data
-        guard version <= 5 else { throw DatabaseError(code: SQLITE_CANTOPEN, message: "store version \(version) is newer than this app") }
+        guard version <= 6 else { throw DatabaseError(code: SQLITE_CANTOPEN, message: "store version \(version) is newer than this app") }
         if version == 1 { try addOneMic() }
-        if (1...3).contains(version) { try upgradeSearch(); return }
+        if (1...3).contains(version) { try upgradeSearch(); try addFolderParent(); return }
         if version == 4 {
             try db.transaction {
                 try refreshSnippetLines()
                 try db.run("PRAGMA user_version = 5")
             }
-            return
         }
+        if (4...5).contains(version) { try addFolderParent(); return }
         guard version == 0 else { return }
         try db.transaction {
             for sql in [
@@ -43,7 +43,7 @@ public final class Store {
                 // mine_hash: the desktop's hash of My notes as last received, the base of the next setMine
                 "CREATE TABLE notes (meeting_id TEXT PRIMARY KEY, mine TEXT NOT NULL, summary TEXT, mine_hash TEXT NOT NULL, summary_source TEXT NOT NULL)",
                 "CREATE TABLE segments (meeting_id TEXT NOT NULL, idx INTEGER NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, speaker TEXT, text TEXT NOT NULL, PRIMARY KEY (meeting_id, idx))",
-                "CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL)",
+                "CREATE TABLE folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, parent_id TEXT)",
                 "CREATE TABLE folder_members (folder_id TEXT NOT NULL, meeting_id TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (folder_id, meeting_id))",
                 "CREATE INDEX folder_members_meeting ON folder_members (meeting_id)",
                 "CREATE TABLE people (email TEXT PRIMARY KEY, display_name TEXT)",
@@ -56,6 +56,7 @@ public final class Store {
             ] { try db.run(sql) }
             try addOneMic()
             try upgradeSearch()
+            try db.run("PRAGMA user_version = 6")
         }
     }
 
@@ -81,6 +82,17 @@ public final class Store {
             try db.run("CREATE INDEX active_meeting_dates ON meetings (started_at DESC, id) WHERE trashed_at IS NULL")
             try reindex(Set(try db.query("SELECT id FROM meetings").compactMap { $0[0].string }))
             try db.run("PRAGMA user_version = 5")
+        }
+    }
+
+    /// Version 6: folders nest. A parent the desktop sent arrives with the next pull of that folder.
+    private func addFolderParent() throws {
+        try db.transaction {
+            // tests (and a half-done upgrade) can hand over a table that already has it
+            if try !db.query("PRAGMA table_info(folders)").contains(where: { $0[1].string == "parent_id" }) {
+                try db.run("ALTER TABLE folders ADD COLUMN parent_id TEXT")
+            }
+            try db.run("PRAGMA user_version = 6")
         }
     }
 
@@ -179,7 +191,7 @@ public final class Store {
             try setOneMic(id, r.oneMic ?? false)
             touched.insert(id)
         case .folder(let r):
-            try db.run("INSERT OR REPLACE INTO folders (id, name, created_at) VALUES (?, ?, ?)", [.text(id), .text(r.name), .int(ms(r.createdAt))])
+            try db.run("INSERT OR REPLACE INTO folders (id, name, created_at, parent_id) VALUES (?, ?, ?, ?)", [.text(id), .text(r.name), .int(ms(r.createdAt)), .of(r.parentId)])
         case .folderMembers(let r):
             try db.run("DELETE FROM folder_members WHERE folder_id = ?", [.text(id)])
             for (i, m) in r.meetingIds.enumerated() {
@@ -255,8 +267,8 @@ public final class Store {
     }
 
     public func folders() -> [Folder] {
-        ((try? db.query("SELECT id, name, created_at FROM folders ORDER BY name COLLATE NOCASE, id")) ?? [])
-            .map { Folder(id: $0[0].string ?? "", name: $0[1].string ?? "", createdAt: date($0[2].int ?? 0)) }
+        ((try? db.query("SELECT id, name, created_at, parent_id FROM folders ORDER BY name COLLATE NOCASE, id")) ?? [])
+            .map { Folder(id: $0[0].string ?? "", name: $0[1].string ?? "", createdAt: date($0[2].int ?? 0), parentId: $0[3].string) }
     }
 
     /// The folders one meeting is in, by folder name.

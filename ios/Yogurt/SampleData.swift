@@ -19,7 +19,12 @@ enum SampleData {
         var folders: [String] = []
     }
 
-    private static let folders = [("product", "Product"), ("hiring", "Hiring"), ("one-on-ones", "1:1s")]
+    /// (id, name, parent): a small tree, with two "Project 1" so a path tells them apart
+    private static let folders: [(String, String, String?)] = [
+        ("product", "Product", nil), ("product-platform", "Platform", "product"), ("product-alignment", "Alignment", "product"),
+        ("product-p1", "Project 1", "product"), ("hiring", "Hiring", nil), ("hiring-p1", "Project 1", "hiring"),
+        ("one-on-ones", "1:1s", nil),
+    ]
 
     private static let samples: [Sample] = [
         Sample(id: "sample-product-sync", title: "Weekly product sync", daysAgo: 0, hour: 10, minute: 0, minutes: 42,
@@ -49,12 +54,12 @@ enum SampleData {
                    ("Sam Rivera", "Thursday works. I still owe you the pricing page copy, I'll have it this week."),
                    ("Maya Chen", "I'll set up a design review for onboarding too."),
                ],
-               folders: ["product"]),
+               folders: ["product-platform"]),
         Sample(id: "sample-renewal", title: "Northwind renewal", daysAgo: 18, hour: 11, minute: 0, minutes: 25,
                people: ["Maya Chen", "Grace Holm"], app: nil, mine: "",
                summary: "### Billing &amp; renewal\n- Share the **pricing** proposal before Friday.",
                transcript: [("Grace Holm", "Could you share the pricing proposal before Friday?")],
-               folders: ["product"]),
+               folders: ["product-p1"]),
         Sample(id: "sample-coffee", title: "Coffee with Priya", daysAgo: 0, hour: 8, minute: 30, minutes: 25,
                people: ["Priya Nair"], app: nil,
                mine: "Priya is moving to the platform team in January.",
@@ -172,7 +177,7 @@ enum SampleData {
                    ("me", "Got it. Would exporting to your notes app help for now?"),
                    ("Tomás Silva", "That would help a lot."),
                ],
-               folders: ["product"]),
+               folders: ["product-alignment"]),
         Sample(id: "sample-interview-designer", title: "Interview: product designer", daysAgo: 40, hour: 10, minute: 0, minutes: 50,
                people: ["Jonas Weber"], app: "Google Meet",
                mine: "",
@@ -214,8 +219,10 @@ enum SampleData {
                 },
             ] as [String: Any]])
         }
-        for (id, name) in folders {
-            out.append(["entity": "folder", "id": id, "record": ["id": id, "name": name, "createdAt": 1_700_000_000_000.0]])
+        for (id, name, parent) in folders {
+            out.append(["entity": "folder", "id": id, "record": [
+                "id": id, "name": name, "createdAt": 1_700_000_000_000.0, "parentId": parent ?? NSNull(),
+            ] as [String: Any]])
             out.append(["entity": "folderMembers", "id": id, "record": [
                 "folderId": id, "meetingIds": samples.filter { $0.folders.contains(id) }.map(\.id),
             ] as [String: Any]])

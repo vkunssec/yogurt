@@ -27,6 +27,20 @@ import Testing
         return store
     }
 
+    @Test func aFolderFilterCoversItsSubfolders() throws {
+        let store = try library()
+        try store.apply(changes("""
+        [{"entity":"folder","id":"top","record":{"id":"top","name":"Aaa","createdAt":1}},
+         {"entity":"folder","id":"f","record":{"id":"f","name":"Renewals","createdAt":1,"parentId":"top"}}]
+        """), cursor: 2)
+        let catalog = try store.searchCatalog()
+        let top = try #require(catalog.choices(.folder).first { $0.key == "top" })
+        #expect(try #require(catalog.choices(.folder).first { $0.key == "f" }).name == "Aaa › Renewals")
+        var q = MeetingSearch()
+        q.tokens = [top]
+        #expect(try store.searchResults(q, limit: 50).rows.map(\.id) == ["new", "old"])
+    }
+
     @Test func entityJumpsCountDistinctActiveMeetingsAndIntersectWithTextAndDates() throws {
         let store = try library(), catalog = try store.searchCatalog()
         let person = try #require(catalog.choices(.person).first { $0.key == "vale@example.test" })

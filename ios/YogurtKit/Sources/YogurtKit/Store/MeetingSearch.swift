@@ -71,10 +71,12 @@ public struct MeetingSearch: Hashable, Sendable {
         else { tokens.append(entity) }
     }
 
-    func conditions(at now: Date) -> (sql: String, values: [SQLValue]) {
+    func conditions(at now: Date, folders: FolderTree) -> (sql: String, values: [SQLValue]) {
         var clauses = ["m.trashed_at IS NULL"], values: [SQLValue] = []
         for kind in SearchEntity.Kind.allCases {
-            let keys = tokens.filter { $0.kind == kind }.map(\.key)
+            var keys = tokens.filter { $0.kind == kind }.map(\.key)
+            // a folder means it and every folder below it
+            if kind == .folder { keys = Array(Set(keys.flatMap { folders.subtreeIds(of: $0) })).sorted() }
             guard !keys.isEmpty else { continue }
             let source = switch kind {
             case .person: "search_attendees WHERE person_key"
@@ -140,10 +142,11 @@ extension Store {
                     let label = String(domain.prefix { $0 != "." }).replacing(/[-_]+/, with: " ").capitalized
                     return SearchEntity(kind: .company, key: domain, name: label.isEmpty ? domain : label, count: Int(row[1].int!))
                 }
+            let tree = folderTree()
             let folders = try db.query("""
                 SELECT f.id, f.name, count(m.id) FROM folders f LEFT JOIN folder_members fm ON fm.folder_id = f.id
                 LEFT JOIN meetings m ON m.id = fm.meeting_id AND m.trashed_at IS NULL GROUP BY f.id
-                """).map { SearchEntity(kind: .folder, key: $0[0].string!, name: $0[1].string!, count: Int($0[2].int!)) }
+                """).map { SearchEntity(kind: .folder, key: $0[0].string!, name: tree.pathName(of: $0[0].string!), count: Int($0[2].int!)) }
             let hasMeetings = try !db.query("SELECT 1 FROM meetings WHERE trashed_at IS NULL LIMIT 1").isEmpty
             return SearchCatalog(people + companies + folders, hasMeetings: hasMeetings)
         }
@@ -151,7 +154,7 @@ extension Store {
 
     public func searchTitles(_ query: MeetingSearch, now: Date = .now) throws -> [Meeting] {
         guard !query.words.isEmpty else { return [] }
-        let filters = query.conditions(at: now)
+        let filters = query.conditions(at: now, folders: folderTree())
         return try db.query("""
             SELECT \(Self.meetingColumns) FROM meetings m JOIN search_documents d ON d.meeting_id = m.id
             WHERE \(filters.sql) AND instr(d.title_key, ?) > 0 ORDER BY m.started_at DESC, m.id LIMIT 3

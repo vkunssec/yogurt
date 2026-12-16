@@ -296,21 +296,41 @@ private struct FolderFilter: View {
     let selected: MeetingFilter
     let pick: (MeetingFilter) -> Void
 
-    var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                chip(S.allMeetings, id: .all)
-                ForEach(folders) { chip($0.name, id: .folder($0.id)) }
-                if hasTrash { chip(S.trash, id: .trash) }
+    private var tree: FolderTree { FolderTree(folders) }
+
+    /// the top level, then one row of children under each folder on the way down to the selected one
+    private var levels: [[Folder]] {
+        let tree = tree
+        var rows = [tree.children()]
+        if let id = selected.folderID {
+            for f in tree.path(to: id) {
+                let kids = tree.children(of: f.id)
+                if !kids.isEmpty { rows.append(kids) }
             }
-            .padding(.horizontal, 20)
         }
-        .scrollIndicators(.hidden)
-        .padding(.horizontal, -20)
+        return rows
     }
 
-    private func chip(_ name: String, id: MeetingFilter) -> some View {
-        let on = selected == id
+    var body: some View {
+        let open = Set(selected.folderID.map { tree.path(to: $0).map(\.id) } ?? [])
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(levels.enumerated()), id: \.offset) { level, row in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        if level == 0 { chip(S.allMeetings, id: .all) }
+                        ForEach(row) { chip($0.name, id: .folder($0.id), on: open.contains($0.id)) }
+                        if level == 0 && hasTrash { chip(S.trash, id: .trash) }
+                    }
+                    .padding(.horizontal, 20)
+                }
+                .scrollIndicators(.hidden)
+                .padding(.horizontal, -20)
+            }
+        }
+    }
+
+    private func chip(_ name: String, id: MeetingFilter, on: Bool? = nil) -> some View {
+        let on = on ?? (selected == id)
         return Button { pick(id) } label: {
             Text(name)
             .font(.subheadline.weight(.medium))

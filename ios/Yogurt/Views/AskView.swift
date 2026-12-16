@@ -172,12 +172,14 @@ struct AskView: View {
 
     /// This meeting (from a note), each folder, All meetings
     private var chips: some View {
-        let folders = model.store.folders()
+        let tree = model.store.folderTree()
+        // a subfolder reads with its path, so two "Project 1" are told apart
+        let folders = tree.children().flatMap { [$0] + tree.descendants(of: $0.id) }
         return ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 if let meetingId { chip(S.askThisMeeting, .meeting(meetingId)) }
                 chip(S.allMeetings, .all)
-                ForEach(folders) { chip($0.name, .folder($0.id)) }
+                ForEach(folders) { chip(tree.pathName(of: $0.id), .folder($0.id)) }
             }
             .padding(.horizontal, 20)
         }
@@ -205,7 +207,7 @@ struct AskView: View {
         guard !q.isEmpty, !session.busy else { return }
         let (scope, name): (AskScope?, String) = switch chosen {
         case .meeting(let id): (AskScope(meetingIds: [id]), S.askThisMeeting)
-        case .folder(let id): (AskScope(folderId: id), model.store.folders().first { $0.id == id }?.name ?? S.allMeetings)
+        case .folder(let id): (AskScope(folderId: id), { let p = model.store.folderTree().pathName(of: id); return p.isEmpty ? S.allMeetings : p }())
         case .all: (nil, S.allMeetings)
         }
         session.ask(q, scope: scope, scopeName: name, key: key, model: model)

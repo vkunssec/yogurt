@@ -56,7 +56,11 @@ public struct Folder: Sendable, Codable, Identifiable, Hashable {
     public var id: String
     public var name: String
     public var createdAt: Date
-    public init(id: String, name: String, createdAt: Date) { self.id = id; self.name = name; self.createdAt = createdAt }
+    /// the folder it sits in; nil at the top level (an older desktop never sends one)
+    public var parentId: String?
+    public init(id: String, name: String, createdAt: Date, parentId: String? = nil) {
+        self.id = id; self.name = name; self.createdAt = createdAt; self.parentId = parentId
+    }
 }
 
 public struct Person: Sendable, Codable, Identifiable, Hashable {
@@ -288,6 +292,7 @@ public struct FolderRecord: Sendable, Codable {
     public var id: String
     public var name: String
     public var createdAt: Double
+    public var parentId: String?
 }
 
 public struct FolderMembersRecord: Sendable, Codable {

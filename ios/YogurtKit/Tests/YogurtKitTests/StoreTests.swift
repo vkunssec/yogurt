@@ -121,6 +121,31 @@ let pageOne = """
         #expect(store.memberships() == ["m1": ["f2", "f1"], "m2": ["f2"]])
     }
 
+    @Test func aFolderRecordWithOrWithoutAParentId() throws {
+        let store = try Store(url: tempStoreURL())
+        try store.apply(changes(#"""
+        [{"entity":"folder","id":"p","record":{"id":"p","name":"Acme","createdAt":1,"parentId":null}},
+         {"entity":"folder","id":"c","record":{"id":"c","name":"Project 1","createdAt":2,"parentId":"p"}},
+         {"entity":"folder","id":"old","record":{"id":"old","name":"Old","createdAt":3}}]
+        """#), cursor: 1)
+        #expect(store.folders().map(\.parentId) == [nil, nil, "p"])
+        #expect(store.folderTree().pathName(of: "c") == "Acme › Project 1")
+    }
+
+    @Test func aVersion5FileKeepsItsFoldersAndGainsParentId() throws {
+        let url = tempStoreURL()
+        let first = try Store(url: url)
+        try first.apply(changes(pageOne), cursor: 7)
+        try first.db.run("ALTER TABLE folders DROP COLUMN parent_id")
+        try first.db.run("PRAGMA user_version = 5")
+        let second = try Store(url: url)
+        #expect(second.folders().map(\.id) == first.folders().map(\.id) && !second.folders().isEmpty)
+        #expect(second.folders().allSatisfy { $0.parentId == nil })
+        #expect(try second.db.query("PRAGMA user_version").first?.first?.int == 6)
+        try second.apply(changes(#"[{"entity":"folder","id":"f1","record":{"id":"f1","name":"Fruit","createdAt":300,"parentId":"zz"}}]"#), cursor: 8)
+        #expect(second.folders().first { $0.id == "f1" }?.parentId == "zz")
+    }
+
     @Test func aSecondStoreOnTheSameFileReadsWhatTheFirstWrites() throws {
         let url = tempStoreURL()
         let writer = try Store(url: url)

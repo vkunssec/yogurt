@@ -89,7 +89,13 @@ public struct LocalAsk: Sendable {
     }
 
     private static func allowedMeetings(_ scope: AskScope?, _ store: Store) -> Set<String> {
-        var ids = Set(store.meetings(folder: scope?.folderId).map(\.id))
+        var ids: Set<String>
+        if let folder = scope?.folderId {
+            // a folder means it and every folder below it
+            ids = Set(store.folderTree().subtreeIds(of: folder).flatMap { store.meetings(folder: $0) }.map(\.id))
+        } else {
+            ids = Set(store.meetings().map(\.id))
+        }
         if let only = scope?.meetingIds { ids.formIntersection(only) }
         return ids
     }

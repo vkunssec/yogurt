@@ -80,7 +80,7 @@ struct NoteView: View {
         let shown = tab ?? defaultTab(notes)
         return ScrollViewReader { proxy in ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                header(meeting, folders: inFolders)
+                header(meeting, folders: inFolders, tree: FolderTree(folders))
                 if meeting.trashedAt != nil { trashBanner }
                 tabs(shown)
                 Group {
@@ -132,7 +132,7 @@ struct NoteView: View {
         }
     }
 
-    private func header(_ m: Meeting, folders: [Folder]) -> some View {
+    private func header(_ m: Meeting, folders: [Folder], tree: FolderTree) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(m.title.isEmpty ? S.personalNotes : m.title)
                 .font(.largeTitle.weight(.semibold))
@@ -151,7 +151,7 @@ struct NoteView: View {
                     .foregroundStyle(Theme.muted)
             }
             if !folders.isEmpty {
-                HStack(spacing: 6) { ForEach(folders) { MeetingFolderLabel(name: $0.name) } }.padding(.top, 2)
+                HStack(spacing: 6) { ForEach(folders) { MeetingFolderLabel(name: tree.pathName(of: $0.id)) } }.padding(.top, 2)
             }
         }
         .padding(.top, 4)
@@ -210,14 +210,10 @@ struct NoteView: View {
             if model.engine.status.isPaired || !folders.isEmpty {
                 Menu {
                     if folders.isEmpty { Text(S.noFolders) }
-                    ForEach(folders) { f in
-                        let member = inFolders.contains(f)
-                        Button {
-                            change(Op(kind: member ? .removeFromFolder : .addToFolder, meetingId: meetingId, folderId: f.id))
-                        } label: {
-                            if member { Label(f.name, systemImage: "checkmark") } else { Text(f.name) }
-                        }
-                    }
+                    let tree = FolderTree(folders)
+                    ForEach(tree.children()) { FolderMenuItem(folder: $0, tree: tree, inFolders: inFolders) { f, member in
+                        change(Op(kind: member ? .removeFromFolder : .addToFolder, meetingId: meetingId, folderId: f.id))
+                    } }
                 } label: { Label(S.addToFolder, systemImage: "folder") }
             }
             if player.canDeleteAudio || m.trashedAt == nil { Divider() }
@@ -690,5 +686,33 @@ struct MarkdownView: View {
     ScrollView {
         MarkdownView(markdown: "## Decisions\n- Ship on **Thursday**\n  - after review\n1. Write the post\n- [x] Done thing\n\nA closing line.", color: Theme.written)
             .padding()
+    }
+}
+
+/// One folder in the "Add to folder" menu. With subfolders it is a submenu: the folder itself, then what is inside it.
+private struct FolderMenuItem: View {
+    let folder: Folder
+    let tree: FolderTree
+    let inFolders: [Folder]
+    let toggle: (Folder, Bool) -> Void
+
+    var body: some View {
+        let kids = tree.children(of: folder.id)
+        if kids.isEmpty {
+            item(folder)
+        } else {
+            Menu {
+                item(folder)
+                Divider()
+                ForEach(kids) { FolderMenuItem(folder: $0, tree: tree, inFolders: inFolders, toggle: toggle) }
+            } label: { Text(folder.name) }
+        }
+    }
+
+    private func item(_ f: Folder) -> some View {
+        let member = inFolders.contains(f)
+        return Button { toggle(f, member) } label: {
+            if member { Label(f.name, systemImage: "checkmark") } else { Text(f.name) }
+        }
     }
 }
