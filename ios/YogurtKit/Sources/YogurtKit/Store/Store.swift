@@ -85,13 +85,16 @@ public final class Store {
         }
     }
 
-    /// Version 6: folders nest. A parent the desktop sent arrives with the next pull of that folder.
+    /// Version 6: folders nest. An older app dropped the parent the desktop sent and nothing resends those folders, so
+    /// the next pull starts from 0 and brings every record again. Applying one twice is safe (the same as after a pull
+    /// cut off midway); the edits not yet sent, and the recordings made here, are not touched.
     private func addFolderParent() throws {
         try db.transaction {
             // tests (and a half-done upgrade) can hand over a table that already has it
             if try !db.query("PRAGMA table_info(folders)").contains(where: { $0[1].string == "parent_id" }) {
                 try db.run("ALTER TABLE folders ADD COLUMN parent_id TEXT")
             }
+            try db.run("DELETE FROM meta WHERE key = 'cursor'")
             try db.run("PRAGMA user_version = 6")
         }
     }
