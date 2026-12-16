@@ -5,6 +5,7 @@ import type { Indexer } from './indexer'
 import type { Embedder } from './embedder'
 import { narrows, wordsOf, type Item } from './retrieve'
 import { fuse } from './vectors'
+import { lookupFolder } from '../../shared/folderLookup'
 import { parseSearchQuery } from '../../shared/searchQuery'
 import { questionKind } from './kind'
 import { parseFilters } from './filters'
@@ -17,7 +18,7 @@ const ids = { type: 'array', items: { type: 'string', minLength: 1, maxLength: 8
 // Reads never need approval. Future write definitions must carry needsApproval: true outside the model's arguments.
 // The dispatcher must pause for approval of the exact proposed change, then apply only that change and offer Undo.
 export const askTools = {
-  find_meetings: { description: 'Find meetings by title words, date range, person or folder name or id. Dates are YYYY-MM-DD, from inclusive and to exclusive. Use null for unused filters.', params: { type: 'object', properties: { title: optionalString, from: optionalString, to: optionalString, person: optionalString, folder: optionalString }, required: [] } },
+  find_meetings: { description: 'Find meetings by title words, date range, person or folder (id, path like Acme/Project 1, or a name; a folder includes its subfolders). Dates are YYYY-MM-DD, from inclusive and to exclusive. Use null for unused filters.', params: { type: 'object', properties: { title: optionalString, from: optionalString, to: optionalString, person: optionalString, folder: optionalString }, required: [] } },
   search_words: { description: 'Search words in titles, summaries and transcripts. Null meeting_ids inherits the question or previous meeting context. Explicit IDs can select other meetings within the selected folder or meeting context.', params: { type: 'object', properties: { words: string, meeting_ids: { oneOf: [ids, { type: 'null' }] } }, required: ['words'] } },
   search_meaning: { description: 'Find transcript snippets related to a question by meaning. Null meeting_ids inherits the question or previous meeting context. Explicit IDs can select other meetings within the selected folder or meeting context.', params: { type: 'object', properties: { question: string, meeting_ids: { oneOf: [ids, { type: 'null' }] } }, required: ['question'] } },
   get_summary: { description: 'Read a meeting summary as a numbered source.', params: { type: 'object', properties: { meeting_id: string }, required: ['meeting_id'] } },
@@ -124,8 +125,9 @@ export function createAskTools(d: Deps, o: { now: number; scope?: string[]; loca
       if (name === 'find_meetings') {
         const title = text('title'), person = text('person'), folder = text('folder'), who = people()
         if (folder) {
-          const f = d.store.folders().find(f => f.id === folder || f.name.toLowerCase() === folder.toLowerCase())
-          const members = new Set(f ? d.store.folderMeetingIds(f.id) : [])
+          const found = lookupFolder(d.store.folders(), folder)
+          if ('several' in found) throw new ReadArgumentError(`Folder name is ambiguous: ${found.several.join('; ')}. Use the id or the full path like ${JSON.stringify(found.several[0].replace(/ \/ /g, '/'))}.`)
+          const members = new Set('found' in found ? d.store.folderMeetingIds(found.found.id, true) : [])
           meetings = meetings.filter(m => members.has(m.id))
         }
         if (a.from && a.to && String(a.from) >= String(a.to)) throw new ReadArgumentError('Date range must end after it starts')

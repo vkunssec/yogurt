@@ -1256,5 +1256,17 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "Valitse {settings} maapallonäppäimelle ”Älä tee mitään”.",
   "Keyboard settings": "näppäimistöasetuksissa",
   "Turn on Yogurt": "Ota Yogurt käyttöön",
-  "If it’s missing, drag the icon into the list.": "Jos Yogurt puuttuu, vedä kuvake luetteloon."
+  "If it’s missing, drag the icon into the list.": "Jos Yogurt puuttuu, vedä kuvake luetteloon.",
+  "Couldn't move this folder.": "Kansiota ei voitu siirtää.",
+  "Folder path": "Kansion polku",
+  "Move to…": "Siirrä kohteeseen…",
+  "Move “{name}” to…": "Siirrä ”{name}” kohteeseen…",
+  "New subfolder": "Uusi alikansio",
+  "Subfolders": "Alikansiot",
+  "Subfolders of “{name}”": "Kansion ”{name}” alikansiot",
+  "Top level": "Ylin taso",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Myös sen alikansio poistetaan. Kaikki kokoukset säilyvät Kokouksissa.",
+    "other": "Myös sen {count} alikansiota poistetaan. Kaikki kokoukset säilyvät Kokouksissa."
+  }
 }

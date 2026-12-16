@@ -1175,5 +1175,14 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "Trong {settings}, chọn “Không làm gì” cho phím Địa cầu.",
   "Keyboard settings": "cài đặt bàn phím",
   "Turn on Yogurt": "Bật Yogurt",
-  "If it’s missing, drag the icon into the list.": "Nếu không thấy, hãy kéo biểu tượng vào danh sách."
+  "If it’s missing, drag the icon into the list.": "Nếu không thấy, hãy kéo biểu tượng vào danh sách.",
+  "Couldn't move this folder.": "Không thể di chuyển thư mục này.",
+  "Folder path": "Đường dẫn thư mục",
+  "Move to…": "Di chuyển đến…",
+  "Move “{name}” to…": "Di chuyển “{name}” đến…",
+  "New subfolder": "Thư mục con mới",
+  "Subfolders": "Thư mục con",
+  "Subfolders of “{name}”": "Thư mục con của “{name}”",
+  "Top level": "Cấp cao nhất",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": "{count} thư mục con của nó cũng bị xóa. Mọi cuộc họp vẫn nằm trong Cuộc họp."
 }

@@ -18,7 +18,9 @@ export function validPeople(store: Store, people: unknown): people is Person[] |
 
 export function resultCards(store: Store, folder?: string, hits?: SearchHit[]): SearchResult[] {
   if (hits && !hits.length) return []
-  const cards = store.meetingCards({ limit: hits?.length ?? 3, folder, ids: hits?.map(h => h.meetingId) })
+  // hits are already in scope; with none yet, the newest of the folder and its subfolders
+  const ids = hits ? hits.map(h => h.meetingId) : folder ? store.folderMeetingIds(folder, true) : undefined
+  const cards = store.meetingCards({ limit: hits?.length ?? 3, ids })
   const byId = new Map(cards.map(c => [c.id, c]))
   return (hits ?? cards.map(c => ({ meetingId: c.id, parts: [], confident: false, snippetField: undefined }))).flatMap(hit => {
     const card = byId.get(hit.meetingId)

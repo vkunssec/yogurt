@@ -20,17 +20,20 @@ export function hookFolders(d: { store: Store; changed: () => void }) {
     if (meeting(id)) { store.dismissFolderSuggestion(id); d.changed() }
   })
   ipcMain.handle('folders:list', () => store.folders())
-  ipcMain.handle('folders:reorder', (_e, ids: unknown) => {
-    if (!Array.isArray(ids) || !ids.every(isId) || !store.reorderFolders(ids)) return false
-    d.changed(); return true
-  })
   ipcMain.handle('folders:of', (_e, id: unknown) => (isId(id) ? store.foldersOf(id) : []))
-  ipcMain.handle('folders:create', (_e, name: unknown, appearance?: unknown) => {
+  ipcMain.handle('folders:create', (_e, name: unknown, appearance?: unknown, parentId?: unknown) => {
     const n = text(name, 200)
     if (!n?.trim() || (appearance !== undefined && !isFolderAppearance(appearance))) return undefined
-    const s = store.createFolder(n, appearance)
+    if (parentId != null && !folder(parentId)) return undefined
+    const s = store.createFolder(n, appearance, parentId ?? undefined)
     d.changed()
     return s
+  })
+  // parentId null: the top level; beforeId null: last among its siblings
+  ipcMain.handle('folders:move', (_e, id: unknown, parentId: unknown, beforeId: unknown) => {
+    if (!folder(id) || (parentId !== null && !folder(parentId)) || (beforeId !== null && !isId(beforeId))) return false
+    if (!store.moveFolder(id, parentId, beforeId)) return false
+    d.changed(); return true
   })
   ipcMain.handle('folders:appearance', (_e, id: unknown, appearance: unknown) => {
     if (!folder(id) || !isFolderAppearance(appearance)) return false
@@ -41,7 +44,7 @@ export function hookFolders(d: { store: Store; changed: () => void }) {
     if (!folder(id) || !n?.trim()) return
     store.renameFolder(id, n); d.changed()
   })
-  // its meetings stay
+  // its subfolders go with it; their meetings stay
   ipcMain.handle('folders:delete', (_e, id: unknown) => { if (folder(id)) { store.deleteFolder(id); d.changed() } })
   ipcMain.handle('folders:meeting-choices', (_e, id: unknown) => {
     if (!folder(id)) throw new Error('Folder unavailable')

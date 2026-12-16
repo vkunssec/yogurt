@@ -19,6 +19,9 @@
   "Resize sidebar": "Resize sidebar",
   "Folders": "Folders",
   "New folder": "New folder",
+  "New subfolder": "New subfolder",
+  "Subfolders": "Subfolders",
+  "Folder path": "Folder path",
   "I'll review it that afternoon.": "I'll review it that afternoon.",
   "Then I can get the final copy ready for Tuesday.": "Then I can get the final copy ready for Tuesday.",
   "Hide Agenda": "Hide Agenda",
@@ -732,5 +735,9 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "In {settings}, set the Globe key to “Do Nothing”.",
   "Keyboard settings": "Keyboard settings",
   "Turn on Yogurt": "Turn on Yogurt",
-  "If it’s missing, drag the icon into the list.": "If it’s missing, drag the icon into the list."
+  "If it’s missing, drag the icon into the list.": "If it’s missing, drag the icon into the list.",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Its subfolder is deleted too. Every meeting stays in Meetings.",
+    "other": "Its {count} subfolders are deleted too. Every meeting stays in Meetings."
+  }
 }

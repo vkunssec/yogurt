@@ -1303,5 +1303,19 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "У {settings} виберіть «Нічого не робити» для клавіші з глобусом.",
   "Keyboard settings": "параметрах клавіатури",
   "Turn on Yogurt": "Увімкніть Yogurt",
-  "If it’s missing, drag the icon into the list.": "Якщо його немає, перетягніть іконку до списку."
+  "If it’s missing, drag the icon into the list.": "Якщо його немає, перетягніть іконку до списку.",
+  "Couldn't move this folder.": "Не вдалося перемістити цю папку.",
+  "Folder path": "Шлях до папки",
+  "Move to…": "Перемістити в…",
+  "Move “{name}” to…": "Перемістити «{name}» в…",
+  "New subfolder": "Нова вкладена папка",
+  "Subfolders": "Вкладені папки",
+  "Subfolders of “{name}”": "Вкладені папки «{name}»",
+  "Top level": "Верхній рівень",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Вкладена папка теж видаляється. Усі зустрічі залишаться в розділі «Зустрічі».",
+    "few": "Вкладені папки (їх {count}) теж видаляються. Усі зустрічі залишаться в розділі «Зустрічі».",
+    "many": "Вкладені папки (їх {count}) теж видаляються. Усі зустрічі залишаться в розділі «Зустрічі».",
+    "other": "Вкладені папки (їх {count}) теж видаляються. Усі зустрічі залишаться в розділі «Зустрічі»."
+  }
 }

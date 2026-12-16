@@ -1279,5 +1279,18 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "În {settings}, alegeți „Nicio acțiune” pentru tasta Glob.",
   "Keyboard settings": "configurările tastaturii",
   "Turn on Yogurt": "Activați Yogurt",
-  "If it’s missing, drag the icon into the list.": "Dacă lipsește, trageți pictograma în listă."
+  "If it’s missing, drag the icon into the list.": "Dacă lipsește, trageți pictograma în listă.",
+  "Couldn't move this folder.": "Acest dosar nu a putut fi mutat.",
+  "Folder path": "Calea dosarului",
+  "Move to…": "Mută în…",
+  "Move “{name}” to…": "Mută „{name}” în…",
+  "New subfolder": "Subdosar nou",
+  "Subfolders": "Subdosare",
+  "Subfolders of “{name}”": "Subdosarele din „{name}”",
+  "Top level": "Nivelul de sus",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Subdosarul său este șters și el. Toate întâlnirile rămân în Întâlniri.",
+    "few": "Cele {count} subdosare ale sale sunt șterse și ele. Toate întâlnirile rămân în Întâlniri.",
+    "other": "Cele {count} de subdosare ale sale sunt șterse și ele. Toate întâlnirile rămân în Întâlniri."
+  }
 }

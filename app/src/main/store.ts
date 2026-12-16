@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto'
 import { sourceOf, type TitleSource } from './titles'
 import { libraryTables } from './library/store'
 import { DEFAULT_FOLDER_APPEARANCE, isFolderIcon, isFolderColor, type FolderAppearance } from '../shared/folderAppearance'
+import { canMoveFolder, folderSubtreeIds, treeParent } from '../shared/folderTree'
 import { mdToDoc, type PMNode } from '../shared/markdown'
 
 type Row = Record<string, unknown>
@@ -107,10 +108,11 @@ const toSegment = (r: Row): Segment => ({
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 const CJK_RUNS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu
 
-/** A named group of meetings; a meeting can be in several. count: how many meetings are in it */
-export type Folder = FolderAppearance & { id: string; name: string; createdAt: number; count: number; /** its newest meeting's start; none when empty */ latestAt?: number }
+/** A named group of meetings; a meeting can be in several. count: how many meetings are in it (its own, not its subfolders') */
+export type Folder = FolderAppearance & { id: string; name: string; createdAt: number; count: number; /** its newest meeting's start; none when empty */ latestAt?: number
+  /** the folder it sits in; none at the top level (shared/folderTree reads the tree) */ parentId?: string }
 const toFolder = (r: Row): Folder => ({ id: String(r.id), name: String(r.name), createdAt: Number(r.created_at), count: Number(r.count ?? 0), ...folderAppearance(r.icon, r.color),
-  ...(r.latest_at == null ? {} : { latestAt: Number(r.latest_at) }) })
+  ...(r.latest_at == null ? {} : { latestAt: Number(r.latest_at) }), ...(r.parent_id == null ? {} : { parentId: String(r.parent_id) }) })
 const folderAppearance = (icon: unknown, color: unknown): FolderAppearance => ({ icon: isFolderIcon(icon) ? icon : 'folder', color: isFolderColor(color) ? color : 'default' })
 /** a meeting column's value is not a meeting in the Trash */
 const notTrashed = (col: string) => ` AND ${col} NOT IN (SELECT id FROM meetings WHERE trashed_at IS NOT NULL)`
@@ -215,12 +217,12 @@ const COMPANION_SOURCES: Array<{ table: string; entity: string; id: string; upda
   { table: 'meetings', entity: 'meeting', id: 'id', update: 'title, started_at, ended_at, attendees, app, trashed_at, language' },
   { table: 'notes', entity: 'notes', id: 'meeting_id', update: 'mine, enhanced' },
   { table: 'segments', entity: 'segments', id: 'meeting_id', update: 'start_ms, end_ms, text, speaker, hidden' },
-  { table: 'folders', entity: 'folder', id: 'id', update: 'name' },
+  { table: 'folders', entity: 'folder', id: 'id', update: 'name, parent_id' },
   { table: 'folder_meetings', entity: 'folderMembers', id: 'folder_id', update: 'folder_id, meeting_id' },
   { table: 'people', entity: 'people', id: 'email', update: 'display_name' },
 ]
 /** Raise when the triggers change: a database with an older set gets them made again. */
-const COMPANION_TRIGGERS = 1
+const COMPANION_TRIGGERS = 2
 function companionTables(db: DatabaseSync) {
   // one transaction: a crash between making the log and filling it would leave old history out for good
   db.exec('BEGIN')
@@ -332,6 +334,8 @@ export class Store {
     if (!folderCols.includes('icon')) this.db.exec("ALTER TABLE folders ADD COLUMN icon TEXT NOT NULL DEFAULT 'folder'")
     if (!folderCols.includes('color')) this.db.exec("ALTER TABLE folders ADD COLUMN color TEXT NOT NULL DEFAULT 'default'")
     if (!folderCols.includes('position')) this.db.exec('ALTER TABLE folders ADD COLUMN position INTEGER')
+    // no foreign key: a backup can bring a child before its parent, and a parent that isn't there reads as the top level
+    if (!folderCols.includes('parent_id')) this.db.exec('ALTER TABLE folders ADD COLUMN parent_id TEXT')
     // notes tables made before "edited" existed (the developers' own copies) get it added
     const cols = (this.db.prepare('PRAGMA table_info(notes)').all() as Row[]).map((r) => String(r.name))
     if (!cols.includes('edited')) this.db.exec('ALTER TABLE notes ADD COLUMN edited INTEGER NOT NULL DEFAULT 0')
@@ -889,7 +893,10 @@ export class Store {
   }
 
   searchPage(q: string, limit: number, folder?: string, options: SearchOptions & Omit<MeetingSearch, 'text'> = {}, browse = false) {
-    const folders = options.folders?.length ? options.folders : folder ? [folder] : []
+    const chosen = options.folders?.length ? options.folders : folder ? [folder] : []
+    // a folder in a search is the folder and everything below it
+    const folders = [...new Set(chosen.flatMap(id => this.folderSubtree(id)))]
+    if (chosen.length && !folders.length) folders.push(...chosen)
     if (browse && !q.trim() && !options.people?.length && !options.companies?.length) {
       const where = 'FROM meetings WHERE trashed_at IS NULL'
         + (folders.length ? ' AND id IN (SELECT meeting_id FROM folder_meetings WHERE folder_id IN (SELECT value FROM json_each(?)))' : '')
@@ -1032,26 +1039,44 @@ export class Store {
   folders(): Folder[] {
     return (this.db.prepare(`SELECT ${FOLDER_COLS} FROM folders sp ORDER BY sp.position IS NULL, sp.position, sp.name COLLATE NOCASE, sp.created_at`).all() as Row[]).map(toFolder)
   }
-  reorderFolders(ids: string[]): boolean {
-    const current = this.folders().map(f => f.id)
-    const chosen = new Set(ids)
-    if (ids.length !== current.length || chosen.size !== ids.length || current.some(id => !chosen.has(id))) return false
-    const set = this.db.prepare('UPDATE folders SET position = ? WHERE id = ?')
-    this.db.exec('BEGIN')
-    try {
-      ids.forEach((id, position) => set.run(position, id))
-      this.db.exec('COMMIT')
-    } catch (e) { this.db.exec('ROLLBACK'); throw e }
-    return true
-  }
   folder(id: string): Folder | undefined {
     const r = this.db.prepare(`SELECT ${FOLDER_COLS} FROM folders sp WHERE sp.id = ?`).get(id) as Row | undefined
     return r ? toFolder(r) : undefined
   }
-  createFolder(name: string, appearance: FolderAppearance = DEFAULT_FOLDER_APPEARANCE): Folder {
-    const s = { id: randomUUID(), name: folderName(name), createdAt: Date.now(), count: 0, icon: appearance.icon, color: appearance.color }
-    this.db.prepare('INSERT INTO folders (id, name, created_at, icon, color, position) VALUES (?, ?, ?, ?, ?, (SELECT MAX(position) + 1 FROM folders))').run(s.id, s.name, s.createdAt, s.icon, s.color)
+  /** parentId puts it inside that folder, last among its siblings; a parent that isn't there makes none */
+  createFolder(name: string, appearance?: FolderAppearance): Folder
+  createFolder(name: string, appearance: FolderAppearance | undefined, parentId: string | undefined): Folder | undefined
+  createFolder(name: string, appearance: FolderAppearance = DEFAULT_FOLDER_APPEARANCE, parentId?: string): Folder | undefined {
+    if (parentId !== undefined && !this.folder(parentId)) return undefined
+    const s: Folder = { id: randomUUID(), name: folderName(name), createdAt: Date.now(), count: 0, icon: appearance.icon, color: appearance.color, ...(parentId ? { parentId } : {}) }
+    this.db.prepare('INSERT INTO folders (id, name, created_at, icon, color, position, parent_id) VALUES (?, ?, ?, ?, ?, (SELECT MAX(position) + 1 FROM folders), ?)').run(s.id, s.name, s.createdAt, s.icon, s.color, parentId ?? null)
     return s
+  }
+  /** id and every folder below it, parents first */
+  folderSubtree(id: string): string[] {
+    const tree = (this.db.prepare('SELECT id, parent_id FROM folders').all() as Row[]).map(r => ({ id: String(r.id), ...(r.parent_id == null ? {} : { parentId: String(r.parent_id) }) }))
+    return tree.some(f => f.id === id) ? folderSubtreeIds(tree, id) : []
+  }
+  /**
+   * Puts a folder inside parentId (null: the top level), just before beforeId (null or not a sibling: last among
+   * its new siblings). Positions stay one order for all folders; the tree reads siblings in it. false: it would go
+   * into itself or below itself, or a folder is gone.
+   */
+  moveFolder(id: string, parentId: string | null, beforeId: string | null): boolean {
+    const all = this.folders()
+    if (!canMoveFolder(all, id, parentId ?? undefined) || beforeId === id) return false
+    const order = all.map(f => f.id).filter(x => x !== id)
+    const sibling = beforeId && all.find(f => f.id === beforeId)
+    const before = sibling && treeParent(all, sibling.id) === (parentId ?? undefined) ? order.indexOf(sibling.id) : -1
+    order.splice(before < 0 ? order.length : before, 0, id)
+    const set = this.db.prepare('UPDATE folders SET position = ? WHERE id = ?')
+    this.db.exec('BEGIN')
+    try {
+      this.db.prepare('UPDATE folders SET parent_id = ? WHERE id = ?').run(parentId, id)
+      order.forEach((x, position) => set.run(position, x))
+      this.db.exec('COMMIT')
+    } catch (e) { this.db.exec('ROLLBACK'); throw e }
+    return true
   }
   setFolderAppearance(id: string, appearance: FolderAppearance) {
     this.db.prepare('UPDATE folders SET icon = ?, color = ? WHERE id = ?').run(appearance.icon, appearance.color, id)
@@ -1061,8 +1086,11 @@ export class Store {
     const n = folderName(name)
     if (n) this.db.prepare('UPDATE folders SET name = ? WHERE id = ?').run(n, id)
   }
-  /** The folder goes; its meetings stay where they are (only the links go, by ON DELETE CASCADE) */
-  deleteFolder(id: string) { this.db.prepare('DELETE FROM folders WHERE id = ?').run(id) }
+  /** The folder and its subfolders go; their meetings stay where they are (only the links go, by ON DELETE CASCADE) */
+  deleteFolder(id: string) {
+    const ids = this.folderSubtree(id)
+    if (ids.length) this.db.prepare('DELETE FROM folders WHERE id IN (SELECT value FROM json_each(?))').run(JSON.stringify(ids))
+  }
   folderMeetingChoices(folderId: string) {
     const rows = this.db.prepare(`SELECT m.id, m.title, ${LIST_TIME} AS list_time, fm.folder_id FROM meetings m
       LEFT JOIN folder_meetings fm ON fm.meeting_id = m.id AND fm.folder_id = ?
@@ -1101,9 +1129,11 @@ export class Store {
   foldersOf(meetingId: string): Folder[] {
     return (this.db.prepare(`SELECT ${FOLDER_COLS} FROM folders sp JOIN folder_meetings l ON l.folder_id = sp.id WHERE l.meeting_id = ? ORDER BY sp.name COLLATE NOCASE, sp.created_at`).all(meetingId) as Row[]).map(toFolder)
   }
-  /** The meetings in a folder, newest first: what a question about the whole folder would read */
-  folderMeetingIds(folderId: string): string[] {
-    return (this.db.prepare('SELECT m.id FROM meetings m JOIN folder_meetings l ON l.meeting_id = m.id WHERE l.folder_id = ? AND m.trashed_at IS NULL ORDER BY m.started_at DESC, m.id DESC').all(folderId) as Row[]).map((r) => String(r.id))
+  /** The meetings in a folder, newest first. subtree: its subfolders' too, each once, what a question about the whole folder reads */
+  folderMeetingIds(folderId: string, subtree = false): string[] {
+    const ids = subtree ? this.folderSubtree(folderId) : [folderId]
+    return (this.db.prepare(`SELECT DISTINCT m.id, m.started_at FROM meetings m JOIN folder_meetings l ON l.meeting_id = m.id
+      WHERE l.folder_id IN (SELECT value FROM json_each(?)) AND m.trashed_at IS NULL ORDER BY m.started_at DESC, m.id DESC`).all(JSON.stringify(ids)) as Row[]).map((r) => String(r.id))
   }
 
   /**

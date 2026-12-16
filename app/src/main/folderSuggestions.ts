@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { folderSuggestionPrompt, parseFolderSuggestion, shouldSuggestFolder } from '../shared/folderSuggestion'
+import { folderPathName } from '../shared/folderTree'
 import type { Store } from './store'
 import type { Queue } from './notes/queue'
 import type { NotesModel } from './notes/model'
@@ -8,9 +9,10 @@ import type { NotesModel } from './notes/model'
 export function createFolderSuggestions(o: { store: Store; queue: Queue; model: Pick<NotesModel, 'llm'>; changed: () => void }) {
   const { store } = o
   const queued = new Set<string>()
-  // Appearance and sidebar order do not change a folder's meaning.
+  // Appearance and sidebar order do not change a folder's meaning; where it sits does.
   // v2: answers in a code fence were read as no answer before, so meetings tried then get one more try
-  const fingerprint = () => createHash('sha256').update('v2' + JSON.stringify(store.folders().map(f => [f.id, f.name]).sort((a, b) => a[0].localeCompare(b[0])))).digest('hex')
+  // v3: folders are listed by path, so every meeting tried before gets one more try
+  const fingerprint = () => createHash('sha256').update('v3' + JSON.stringify(store.folders().map(f => [f.id, f.name, f.parentId ?? null]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))))).digest('hex')
   const eligible = (id: string, stamp: string) => {
     const m = store.meeting(id), previous = store.folderSuggestion(id)
     return !!m && shouldSuggestFolder({ hasFolders: store.folders().length > 0, filed: store.foldersOf(id).length > 0,
@@ -25,7 +27,8 @@ export function createFolderSuggestions(o: { store: Store; queue: Queue; model: 
       const stamp = fingerprint()
       if (!eligible(id, stamp)) return
       const m = store.meeting(id)!
-      const folders = store.folders().map(f => ({ id: f.id, name: f.name, examples: store.folderMeetingIds(f.id).slice(0, 4).map(id => store.meeting(id)!.title) }))
+      const all = store.folders()
+      const folders = all.map(f => ({ id: f.id, name: folderPathName(all, f.id), examples: store.folderMeetingIds(f.id, true).slice(0, 4).map(id => store.meeting(id)!.title) }))
       const llm = await o.model.llm(signal)
       const prompt = folderSuggestionPrompt(folders, { ...m, summary: store.notes(id).enhanced! })
       // Do not quietly drop folders when an unusually large library exceeds the model's context.

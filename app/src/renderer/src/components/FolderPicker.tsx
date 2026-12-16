@@ -8,6 +8,7 @@ import { useNoteGlyphAlignment } from '../useNotePopover'
 import { setMeetingsInFolder, useFolderRead, useFolders } from '../folders'
 import { folderCheck, nextFolderCheck, reconcileFolderChecks, type FolderMemberships, type PendingFolderChecks } from '../folderSelection'
 import { toasts } from './TrashToast'
+import { folderPathName, folderRows } from '../../../shared/folderTree'
 import { motion, useReducedMotion, usePopoverPresence } from '../motion'
 import { PopupLayer } from './PopupLayer'
 
@@ -45,9 +46,10 @@ export function FolderPicker({ meetingId, meetingIds, memberships, suggestedId, 
       toasts.add({ type: 'error', title: t("Yogurt couldn't make that change. Try again.") })
     } finally { saving.current = false }
   }
+  const rows = useMemo(() => folderRows(all ?? []), [all])
   const row = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm hover:bg-[var(--line)] focus-visible:bg-[var(--line)] focus-visible:outline-none'
   return <div ref={list} data-testid={testId} className="folder-picker" role="group" aria-label={t('Folders')}>
-    <div className="folder-picker-list">{all?.map((s) => <button key={s.id} data-suggested={s.id === suggestedId || undefined} role="menuitemcheckbox" aria-checked={inIt(s.id)} aria-disabled={busy || (!memberships && !mine)} data-testid="folder-option" onClick={() => void toggle(s.id)} className={row}>
+    <div className="folder-picker-list">{rows.map(({ folder: s, depth }) => <button key={s.id} data-depth={depth} title={depth ? folderPathName(all ?? [], s.id) : undefined} style={depth ? { paddingInlineStart: 12 + depth * 16 } : undefined} data-suggested={s.id === suggestedId || undefined} role="menuitemcheckbox" aria-checked={inIt(s.id)} aria-disabled={busy || (!memberships && !mine)} data-testid="folder-option" onClick={() => void toggle(s.id)} className={row}>
       <FolderGlyph appearance={s} size={15} />
       <span className="min-w-0 flex-1 truncate">{s.name}</span>
       {s.id === suggestedId && <span className="shrink-0 text-[10px] text-muted">{t('Suggested')}</span>}

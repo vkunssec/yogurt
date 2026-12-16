@@ -1,11 +1,13 @@
 import { ActionTooltip } from '../components/ActionTooltip'
 import { InlineError } from '../components/InlineError'
-import { Folder as FolderIcon, Plus } from '../components/Icons'
+import { ChevronRight, Folder as FolderIcon, FolderPlus, Plus } from '../components/Icons'
 import { LoadingContent } from '../components/LoadingContent'
 import { LibraryEmpty, MeetingListLoading } from './Home'
-import { useRef, useState } from 'react'
+import { Fragment, useContext, useRef, useState } from 'react'
 import { FolderGlyph } from '../components/FolderAppearance'
-import { FolderAppearanceDialog } from '../components/FolderDialogs'
+import { FolderAppearanceDialog, FolderName } from '../components/FolderDialogs'
+import { folderChildren, folderPath } from '../../../shared/folderTree'
+import { WorkspaceFolders } from '../folders'
 import type { Folder as FolderRow } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
 import { useDay } from '../dates'
@@ -15,12 +17,41 @@ import { keys, onMac } from '../keys'
 import { toasts } from '../components/TrashToast'
 import { StartRecording } from '../components/StartRecording'
 
-/** A folder's page: its name (click to rename) and its meetings, newest first, as on Meetings */
+const goToFolder = (id: string) => window.yogurt.nav.go(`/folder/${id}`)
+
+/** The folders above this one, as links up the tree. The title below already names the folder, so it is only read aloud. */
+export function FolderPathNav({ trail, go = goToFolder }: { trail: FolderRow[]; go?: (id: string) => void }) {
+  if (trail.length < 2) return null
+  return <nav data-testid="folder-path" className="folder-path" aria-label={t('Folder path')}><ol>
+    {trail.map((f, i) => i < trail.length - 1
+      ? <Fragment key={f.id}><li><button type="button" data-testid="folder-path-link" className="folder-path-link" title={f.name} onClick={() => go(f.id)}>{f.name}</button></li><li aria-hidden="true" className="folder-path-sep"><ChevronRight size={12} /></li></Fragment>
+      : <li key={f.id} aria-current="page" className="sr-only">{f.name}</li>)}
+  </ol></nav>
+}
+
+/** The folders inside this one, with how many notes each holds. */
+export function Subfolders({ folders, onNew, go = goToFolder }: { folders: FolderRow[]; onNew: () => void; go?: (id: string) => void }) {
+  return <section data-testid="folder-subfolders" className="folder-subfolders" aria-labelledby="folder-subfolders-title">
+    <div className="folder-subfolders-head">
+      <h2 id="folder-subfolders-title">{t('Subfolders')}</h2>
+      <button type="button" data-testid="folder-new-subfolder" className="workspace-button" onClick={onNew}><Plus size={14} aria-hidden="true" />{t('New subfolder')}</button>
+    </div>
+    <ul>{folders.map(f => <li key={f.id}><button type="button" data-testid="folder-subfolder" className="folder-subfolder" onClick={() => go(f.id)}>
+      <FolderGlyph appearance={f} size={16} /><span className="folder-subfolder-name" title={f.name}>{f.name}</span><small>{t('{count} meetings', { count: f.count })}</small>
+    </button></li>)}</ul>
+  </section>
+}
+
+/** A folder's page: its name (click to rename), its subfolders, and its own meetings, newest first, as on Meetings */
 export function Folder({ folder, open, onUploaded }: { folder: FolderRow; open: (id: string) => void; onUploaded: (id: string) => void }) {
   const [appearance, setAppearance] = useState(false)
   const [picker, setPicker] = useState(false)
   const [chosen, setChosen] = useState(new Set<string>())
   const [creating, setCreating] = useState(false)
+  const [naming, setNaming] = useState(false)
+  const all = useContext(WorkspaceFolders)
+  const trail = folderPath(all ?? [], folder.id)
+  const subfolders = folderChildren(all ?? [], folder.id)
   const [emptyActions, setEmptyActions] = useState<HTMLDivElement | null>(null)
   const headerAdd = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLButtonElement | null>(null)
@@ -44,13 +75,17 @@ export function Folder({ folder, open, onUploaded }: { folder: FolderRow; open: 
   return <div data-testid="folder-page" className="native-folder">
     <StartRecording folderId={folder.id} onUploaded={onUploaded} emptyActions={emptyActions} />
     <div className="native-library" ref={past.setRoot} tabIndex={-1}>
+      <FolderPathNav trail={trail} />
       <div className="library-page-heading flex-wrap">
         <div className="folder-heading"><ActionTooltip><button className="folder-heading-icon" data-testid="folder-heading-icon" aria-label={t('Change icon')} onClick={() => setAppearance(true)} data-folder-color={folder.color}><FolderGlyph appearance={folder} size={20} /></button></ActionTooltip><FolderTitle folder={folder} /></div>
         <div className="flex flex-wrap items-center gap-2">
           <button id="folder-new-note" disabled={creating} aria-keyshortcuts={onMac() ? 'Meta+N' : 'Control+N'} title={`${t('New note')} (${keys('⌘N')})`} className="workspace-button" onClick={() => void newNote()}>{t('New note')}</button>
           <button ref={headerAdd} aria-haspopup="dialog" className="workspace-button" onClick={e => add(e.currentTarget)}><Plus size={14} aria-hidden="true" />{t('Add meetings')}</button>
+          {!subfolders.length && <ActionTooltip><button type="button" data-testid="folder-new-subfolder" className="workspace-button workspace-icon" aria-label={t('New subfolder')} onClick={() => setNaming(true)}><FolderPlus size={15} aria-hidden="true" /></button></ActionTooltip>}
         </div>
       </div>
+      {!!subfolders.length && <Subfolders folders={subfolders} onNew={() => setNaming(true)} />}
+      {naming && <FolderName parentId={folder.id} onDone={made => { setNaming(false); if (made) goToFolder(made.id) }} />}
       {picker && <AddMeetingsDialog folder={folder} initialChosen={chosen} onDone={closePicker} />}
       {appearance && <FolderAppearanceDialog folder={folder} onDone={() => setAppearance(false)} />}
       {past.failed && !!past.cards?.length && <InlineError testId="meetings-read-error" retry={past.retry} />}

@@ -369,3 +369,13 @@ it('answers the fixture Sunday date with zero meetings without asking a model to
   expect(got.rounds).toBe(0); expect(got.sources).toEqual([])
   expect(got.answer).toMatch(/There were no meetings/); expect(turn).not.toHaveBeenCalled()
 })
+it('find_meetings reads a folder with its subfolders, by path, and refuses a name two folders share', async () => {
+  const t = await rig(), tools = t.tools()
+  const acme = t.store.createFolder('Acme'), beta = t.store.createFolder('Beta')
+  const sub = t.store.createFolder('Cedar', undefined, acme.id)!, other = t.store.createFolder('Cedar', undefined, beta.id)!
+  t.store.addToFolder(sub.id, t.ids.c25); t.store.addToFolder(other.id, t.ids.c17)
+  expect((await tools.call('find_meetings', { folder: 'Acme' })).meetings?.map(m => m.id)).toEqual([t.ids.c25])
+  expect((await tools.call('find_meetings', { folder: 'beta/cedar' })).meetings?.map(m => m.id)).toEqual([t.ids.c17])
+  await expect(tools.call('find_meetings', { folder: 'Cedar' })).rejects.toThrow('Acme / Cedar; Beta / Cedar')
+})
+

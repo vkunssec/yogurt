@@ -5,6 +5,7 @@ import { REWRITE_NOTE_MAX } from '../../shared/rewriteNote'
 import { NOTES_MAX } from '../notes'
 import { TITLE_MAX, PEOPLE_MAX } from '../meeting'
 import { meetingLink } from '../meetingLink'
+import { canMoveFolder, folderChildren, folderPathName } from '../../shared/folderTree'
 import { Refusal, day, list, oneOf, people, str, type Args } from './args'
 import type { Ctx, SaveOutcome, Tool } from './server'
 
@@ -15,16 +16,18 @@ import type { Ctx, SaveOutcome, Tool } from './server'
  */
 
 const id = { type: 'string', description: 'The meeting id, from list_meetings or search' }
-const folder = { type: 'string', description: 'The folder: its id or name, from list_folders' }
+const folder = { type: 'string', description: 'The folder: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)' }
+const parent = { type: 'string', description: 'The folder to put it inside: its id, path or name, as for folder. Left out: the top level' }
 /** a change the person may want to confirm first; destructive: it replaces or removes something */
 const change = (destructive = false) => ({ readOnlyHint: false, destructiveHint: destructive, idempotentHint: false, openWorldHint: false })
 const tool = (name: string, description: string, properties: object, required: string[] = [], destructive = false): Tool =>
   ({ name, description, inputSchema: { type: 'object', properties, ...(required.length ? { required } : {}) }, annotations: change(destructive) })
 
 export const changeTools: Tool[] = [
-  tool('create_folder', 'Makes a new folder for filing meetings. Gives its id and name.', { name: { type: 'string', description: 'At most 200 characters' } }, ['name']),
+  tool('create_folder', 'Makes a new folder for filing meetings, at the top level or inside another folder (parent). Two folders can share a name under different parents, but not inside the same one. Gives its id and name.', { name: { type: 'string', description: 'At most 200 characters' }, parent }, ['name']),
   tool('rename_folder', 'Renames a folder.', { folder, name: { type: 'string', description: 'The new name, at most 200 characters' } }, ['folder', 'name']),
-  tool('delete_folder', 'Deletes a folder. Its meetings stay, just no longer filed in it.', { folder }, ['folder'], true),
+  tool('move_folder', 'Moves a folder, with the folders inside it, into another folder, or to the top level when parent is left out. Never into itself or a folder inside it.', { folder, parent }, ['folder']),
+  tool('delete_folder', 'Deletes a folder and the folders inside it. Their meetings stay, just no longer filed in them.', { folder }, ['folder'], true),
   tool('add_to_folder', 'Files a meeting in a folder (a meeting can be in several).', { folder, id }, ['folder', 'id']),
   tool('remove_from_folder', 'Takes a meeting out of a folder. The meeting stays.', { folder, id }, ['folder', 'id']),
   tool('accept_folder_suggestion', "Files a meeting in the folder Yogurt suggests for it (get_meeting's suggested_folder).", { id }, ['id']),
@@ -85,9 +88,11 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
   return {
     async create_folder(a) {
       const n = name(a)
-      const same = s.folders().find((f) => f.name.toLowerCase() === n.toLowerCase())
-      if (same) throw new Refusal(`There is already a folder called ${JSON.stringify(same.name)} (id ${same.id}).`)
-      const f = s.createFolder(n)
+      const up = folderOf(str(a, 'parent', { max: 200 }))
+      const same = folderChildren(s.folders(), up?.id).find((f) => f.name.toLowerCase() === n.toLowerCase())
+      if (same) throw new Refusal(`There is already a folder called ${JSON.stringify(same.name)} ${up ? `inside ${JSON.stringify(up.name)} ` : ''}(id ${same.id}).`)
+      const f = up ? s.createFolder(n, undefined, up.id) : s.createFolder(n)
+      if (!f) throw new Refusal("Yogurt couldn't make that folder. Try again.")
       folders()
       log(`create_folder made ${f.id}`)
       return ok({ id: f.id, name: f.name })
@@ -97,10 +102,23 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
       s.renameFolder(f.id, n); folders()
       return ok({ id: f.id, name: s.folder(f.id)?.name ?? n })
     },
+    async move_folder(a) {
+      const f = folderNamed(a)
+      const up = folderOf(str(a, 'parent', { max: 200 }))
+      const all = s.folders()
+      if (!canMoveFolder(all, f.id, up?.id)) throw new Refusal(`A folder can't go inside itself or a folder inside it: ${JSON.stringify(folderPathName(all, f.id))} into ${JSON.stringify(up ? folderPathName(all, up.id) : 'the top level')}.`)
+      const same = folderChildren(all, up?.id).find((x) => x.id !== f.id && x.name.toLowerCase() === f.name.toLowerCase())
+      if (same) throw new Refusal(`There is already a folder called ${JSON.stringify(same.name)} ${up ? `inside ${JSON.stringify(up.name)} ` : 'at the top level '}(id ${same.id}). Rename one first.`)
+      if (!s.moveFolder(f.id, up?.id ?? null, null)) throw new Refusal("Yogurt couldn't move that folder. Try again.")
+      folders()
+      const now = s.folders()
+      return ok({ id: f.id, name: f.name, path: folderPathName(now, f.id) })
+    },
     async delete_folder(a) {
       const f = folderNamed(a)
+      const gone = s.folderSubtree(f.id).length
       s.deleteFolder(f.id); folders()
-      return `Deleted the folder ${JSON.stringify(f.name)}. Its ${f.count} meetings stay.`
+      return `Deleted the folder ${JSON.stringify(f.name)}${gone > 1 ? ` and its ${gone - 1} subfolders` : ''}. Their meetings stay.`
     },
     async add_to_folder(a) {
       const f = folderNamed(a), m = meetingOf(a.id)

@@ -180,3 +180,52 @@ describe('prepare_meeting: notes for a meeting that has not happened yet', () =>
     expect(await call(mcp, 'prepare_meeting', { event_id: EVENT.id })).toMatchObject({ isError: true, text: expect.stringContaining('Let AI apps make changes') })
   })
 })
+
+describe('nested folders, with changes allowed', () => {
+  it('makes a folder inside another; only siblings share no name', async () => {
+    const { mcp, store, calls } = setup({ changes: true })
+    const acme = await json(mcp, 'create_folder', { name: 'Acme' })
+    const beta = await json(mcp, 'create_folder', { name: 'Beta' })
+    const p1 = await json(mcp, 'create_folder', { name: 'Project 1', parent: 'acme' })
+    expect(store.folder(p1.id)!.parentId).toBe(acme.id)
+    expect(await call(mcp, 'create_folder', { name: 'project 1', parent: acme.id })).toMatchObject({ isError: true, text: expect.stringContaining('already a folder') })
+    const other = await json(mcp, 'create_folder', { name: 'Project 1', parent: beta.id })
+    expect(store.folder(other.id)!.parentId).toBe(beta.id)
+    expect(await call(mcp, 'create_folder', { name: 'x', parent: 'Nowhere' })).toMatchObject({ isError: true, text: expect.stringContaining('No folder') })
+    expect(calls.filter((c) => c[0] === 'changed')).toHaveLength(4)
+  })
+  it('a name two folders share must be written as a path', async () => {
+    const { mcp, store, older } = setup({ changes: true })
+    const a = store.createFolder('Acme'), b = store.createFolder('Beta')
+    const p = store.createFolder('Project 1', undefined, a.id)!
+    store.createFolder('Project 1', undefined, b.id)
+    expect(await call(mcp, 'add_to_folder', { folder: 'Project 1', id: older.id })).toMatchObject({ isError: true, text: expect.stringContaining('Beta / Project 1') })
+    expect((await json(mcp, 'add_to_folder', { folder: 'Acme/Project 1', id: older.id })).folders).toEqual([{ id: p.id, name: 'Project 1' }])
+  })
+  it('moves a folder, to the top level when no parent, and refuses a loop or a clashing name', async () => {
+    const { mcp, store, calls } = setup({ changes: true })
+    const a = store.createFolder('Acme'), b = store.createFolder('Beta')
+    const p = store.createFolder('Project 1', undefined, a.id)!
+    const q = store.createFolder('Q', undefined, p.id)!
+    expect(await json(mcp, 'move_folder', { folder: 'Acme/Project 1', parent: 'Beta' })).toEqual({ id: p.id, name: 'Project 1', path: 'Beta / Project 1' })
+    expect(store.folder(q.id)!.parentId).toBe(p.id)
+    expect(calls.filter((c) => c[0] === 'changed')).toHaveLength(1)
+    for (const [folder, parent] of [['Beta', 'Beta'], ['Beta', 'Q']]) {
+      expect(await call(mcp, 'move_folder', { folder, parent })).toMatchObject({ isError: true, text: expect.stringContaining("can't go inside") })
+    }
+    expect(store.folder(b.id)!.parentId).toBeUndefined()
+    expect((await json(mcp, 'move_folder', { folder: 'Q' })).path).toBe('Q')
+    expect(store.folder(q.id)!.parentId).toBeUndefined()
+    const dup = store.createFolder('Project 1', undefined, a.id)!
+    expect(await call(mcp, 'move_folder', { folder: dup.id, parent: 'Beta' })).toMatchObject({ isError: true, text: expect.stringContaining('already a folder') })
+  })
+  it('deleting a folder deletes the folders inside it and keeps the meetings', async () => {
+    const { mcp, store, older } = setup({ changes: true })
+    const a = store.createFolder('Acme'), p = store.createFolder('Project 1', undefined, a.id)!
+    store.addToFolder(p.id, older.id)
+    expect((await call(mcp, 'delete_folder', { folder: 'Acme' })).text).toContain('1 subfolders')
+    expect(store.folders()).toEqual([])
+    expect(store.meeting(older.id)).toBeDefined()
+  })
+})
+

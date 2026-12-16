@@ -38,21 +38,14 @@ const openNote = async (page: Page, title: string) => {
   await expect(page.getByTestId('note-title')).toHaveText(title)
 }
 
-test('folders reorder within their section, persist, and remain keyboard accessible', async () => {
+test('folders reorder by dragging, from the keyboard and from their menu, and the order persists', async () => {
   const { app, page } = await launch()
   try {
     for (const name of ['Alpha', 'Bravo', 'Charlie']) await newFolder(page, name)
     await page.getByTestId('nav-home').click()
-    const group = page.getByTestId('folder-reorder-list')
-    const bounds = await group.boundingBox()
-    const start = await folder(page, 'Charlie').getByTestId('sidebar-folder-open').boundingBox()
-    expect(bounds).toBeTruthy(); expect(start).toBeTruthy()
-    await page.mouse.move(start!.x + 70, start!.y + start!.height / 2)
-    await page.mouse.down()
-    await page.mouse.move(start!.x + 70, bounds!.y - 200, { steps: 20 })
-    await expect.poll(async () => (await folder(page, 'Charlie').boundingBox())!.y).toBeGreaterThanOrEqual(bounds!.y - 1)
-    await page.mouse.up()
     const labels = page.getByTestId('sidebar-folder-open')
+    // dropped on the top edge of Alpha's row: before it
+    await folder(page, 'Charlie').getByTestId('sidebar-folder-open').dragTo(folder(page, 'Alpha'), { targetPosition: { x: 40, y: 2 } })
     await expect(labels).toHaveText([/Charlie/, /Alpha/, /Bravo/])
     await expect(page.getByTestId('home')).toBeVisible()
     await expect.poll(() => page.evaluate(async () => (await window.yogurt.folders.list()).map(f => f.name))).toEqual(['Charlie', 'Alpha', 'Bravo'])
@@ -61,6 +54,19 @@ test('folders reorder within their section, persist, and remain keyboard accessi
     await folder(page, 'Charlie').getByTestId('sidebar-folder-open').focus()
     await page.keyboard.press('Alt+ArrowDown')
     await expect(labels).toHaveText([/Alpha/, /Charlie/, /Bravo/])
+    await expect(folder(page, 'Charlie').getByTestId('sidebar-folder-open')).toBeFocused()
+
+    await folder(page, 'Bravo').hover()
+    await folder(page, 'Bravo').getByTestId('sidebar-folder-more').click()
+    await folder(page, 'Bravo').getByTestId('sidebar-folder-up').click()
+    await expect(labels).toHaveText([/Alpha/, /Bravo/, /Charlie/])
+    await folder(page, 'Alpha').hover()
+    await folder(page, 'Alpha').getByTestId('sidebar-folder-more').click()
+    await expect(folder(page, 'Alpha').getByTestId('sidebar-folder-up')).toBeDisabled()
+    await folder(page, 'Alpha').getByTestId('sidebar-folder-down').click()
+    await expect(labels).toHaveText([/Bravo/, /Alpha/, /Charlie/])
+    await page.reload()
+    await expect(labels).toHaveText([/Bravo/, /Alpha/, /Charlie/])
     await folder(page, 'Charlie').getByTestId('sidebar-folder-open').click()
     await expect(page.getByTestId('folder-title')).toHaveText('Charlie')
   } finally { await app.close() }
@@ -302,7 +308,8 @@ test('two named pills stay put while +7 reveals all folders in picker order on M
         await window.yogurt.folders.add(folder.id, meeting.id)
         ids.unshift(folder.id)
       }
-      if (!await window.yogurt.folders.reorder(ids)) throw new Error('Could not reorder fixture folders')
+      // moving each to the end of the top level, in turn, leaves them in this order
+      for (const id of ids) if (!await window.yogurt.folders.move(id, null, null)) throw new Error('Could not order fixture folders')
     }, names)
     const row = page.getByTestId('past-note').filter({ hasText: 'Budget review' })
     const more = page.getByTestId('folder-more'), fan = page.locator('.folder-fan')
@@ -646,7 +653,7 @@ test('a backup carries folders and which meetings are in them', async () => {
     await a.page.getByTestId('past-note').filter({ hasText: 'Weekly sync' }).dragTo(folder(a.page, 'Partners').getByTestId('sidebar-folder-open'))
     await expectFolderCount(a.page, 'Partners', 1)
     await newFolder(a.page, 'Zulu')
-    await a.page.evaluate(async () => { const folders = await window.yogurt.folders.list(); await window.yogurt.folders.reorder(folders.map(f => f.id).reverse()) })
+    await a.page.evaluate(async () => { const folders = await window.yogurt.folders.list(); for (const f of folders.reverse()) await window.yogurt.folders.move(f.id, null, null) })
     await openFromCorner(a.page, 'settings-open', 'storage', 'backup')
     await a.page.getByTestId('backup-export').click()
     await expect(a.page.getByTestId('backup-said')).toContainText('Exported 4 meetings')

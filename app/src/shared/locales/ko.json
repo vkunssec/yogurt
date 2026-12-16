@@ -1175,5 +1175,14 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "{settings}에서 지구본 키를 ‘아무 동작 안 함’으로 설정하세요.",
   "Keyboard settings": "키보드 설정",
   "Turn on Yogurt": "Yogurt 켜기",
-  "If it’s missing, drag the icon into the list.": "목록에 없으면 아이콘을 목록으로 드래그하세요."
+  "If it’s missing, drag the icon into the list.": "목록에 없으면 아이콘을 목록으로 드래그하세요.",
+  "Couldn't move this folder.": "이 폴더를 이동하지 못했어요.",
+  "Folder path": "폴더 경로",
+  "Move to…": "다음으로 이동…",
+  "Move “{name}” to…": "“{name}”을(를) 다음으로 이동…",
+  "New subfolder": "새 하위 폴더",
+  "Subfolders": "하위 폴더",
+  "Subfolders of “{name}”": "“{name}”의 하위 폴더",
+  "Top level": "최상위",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": "하위 폴더 {count}개도 함께 삭제돼요. 모든 회의는 회의에 그대로 남아요."
 }

@@ -1268,5 +1268,18 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "En los {settings}, elige «No hacer nada» para la tecla del globo.",
   "Keyboard settings": "ajustes del teclado",
   "Turn on Yogurt": "Activa Yogurt",
-  "If it’s missing, drag the icon into the list.": "Si no aparece, arrastra el icono a la lista."
+  "If it’s missing, drag the icon into the list.": "Si no aparece, arrastra el icono a la lista.",
+  "Couldn't move this folder.": "No se pudo mover esta carpeta.",
+  "Folder path": "Ruta de la carpeta",
+  "Move to…": "Mover a…",
+  "Move “{name}” to…": "Mover “{name}” a…",
+  "New subfolder": "Nueva subcarpeta",
+  "Subfolders": "Subcarpetas",
+  "Subfolders of “{name}”": "Subcarpetas de “{name}”",
+  "Top level": "Nivel superior",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Su subcarpeta también se elimina. Todas las reuniones se quedan en Reuniones.",
+    "many": "Sus {count} subcarpetas también se eliminan. Todas las reuniones se quedan en Reuniones.",
+    "other": "Sus {count} subcarpetas también se eliminan. Todas las reuniones se quedan en Reuniones."
+  }
 }

@@ -116,4 +116,37 @@ describe('live_transcript: what is being said in the meeting recording now', () 
     const { mcp } = live()
     expect(await call(mcp, 'live_transcript')).toMatchObject({ isError: false })
   })
+  describe('nested folders', () => {
+    const tree = () => {
+      const r = setup({ changes: true })
+      const acme = r.store.createFolder('Acme'), beta = r.store.createFolder('Beta')
+      const p1 = r.store.createFolder('Project 1', undefined, acme.id)!, p1b = r.store.createFolder('Project 1', undefined, beta.id)!
+      r.store.addToFolder(p1.id, r.older.id); r.store.addToFolder(p1b.id, r.newer.id)
+      return { ...r, acme, beta, p1, p1b }
+    }
+    it('lists folders in tree order with parent and path', async () => {
+      const { mcp, acme, beta, p1, p1b } = tree()
+      expect((await json(mcp, 'list_folders')).map((f: { id: string }) => f.id)).toEqual([acme.id, p1.id, beta.id, p1b.id])
+      expect(await json(mcp, 'list_folders')).toContainEqual({ id: p1b.id, name: 'Project 1', parent: beta.id, path: 'Beta / Project 1', meetings: 1 })
+    })
+    it('finds a folder by id, by path with any spacing and case, or by a name only one folder has', async () => {
+      const { mcp, older, newer, p1, p1b } = tree()
+      const ids = async (folder: string) => (await json(mcp, 'list_meetings', { folder })).map((m: { id: string }) => m.id)
+      expect(await ids(p1.id)).toEqual([older.id])
+      expect(await ids('acme/project 1')).toEqual([older.id])
+      expect(await ids(' Beta / Project 1 ')).toEqual([newer.id])
+      expect(await ids(p1b.id)).toEqual([newer.id])
+    })
+    it('refuses a name two folders share, listing their paths', async () => {
+      const { mcp } = tree()
+      const r = await call(mcp, 'list_meetings', { folder: 'project 1' })
+      expect(r).toMatchObject({ isError: true, text: expect.stringContaining('Acme / Project 1; Beta / Project 1') })
+      expect(r.text).toContain('Acme/Project 1')
+    })
+    it('reads a folder with the folders inside it', async () => {
+      const { mcp, older, newer } = tree()
+      expect((await json(mcp, 'list_meetings', { folder: 'Acme' })).map((m: { id: string }) => m.id)).toEqual([older.id])
+      expect((await json(mcp, 'list_meetings', { folder: 'Beta' })).map((m: { id: string }) => m.id)).toEqual([newer.id])
+    })
+  })
 })

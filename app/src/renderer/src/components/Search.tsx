@@ -8,6 +8,7 @@ import { Dialog } from '@animate-ui/react/primitives/base-ui/dialog'
 import { MotionPopup } from './MotionPopup'
 import { motion } from '../motion'
 import { FolderGlyph } from './FolderAppearance'
+import { folderPathName } from '../../../shared/folderTree'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Search as SearchIcon, CalendarDays, Keyboard, UserRound, X } from './Icons'
 import type { MeetingSearch, SearchPerson, SearchResult, SnippetPart, Folder, Person } from '../../../shared/types'
@@ -159,7 +160,7 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
     ...inSettings ? sectionCommands : [],
     { id: 'shortcuts', label: t('Keyboard shortcuts'), group: t('Go to'), run: onShortcuts, shortcut: keys('⌘/') },
     ...(onToggleSidebar ? [{ id: 'sidebar', label: sidebarCollapsed ? t('Show sidebar') : t('Hide sidebar'), group: t('Go to'), synonyms: [t('View')], run: onToggleSidebar, shortcut: keys('⌃⌘S') }] : []),
-    ...[...folders ?? []].sort(byMeetings).map((f) => ({ id: `folder-${f.id}`, label: f.name, group: t('Folders'), synonyms: [t('Folders')], folder: f, run: () => navigate(`/folder/${f.id}`) })),
+    ...[...folders ?? []].sort(byMeetings).map((f) => ({ id: `folder-${f.id}`, label: folderPathName(folders ?? [], f.id), group: t('Folders'), synonyms: [t('Folders')], folder: f, run: () => navigate(`/folder/${f.id}`) })),
     { id: 'theme-light', synonyms: ['theme', 'appearance', 'mode', 'light'], label: t('Light theme'), group: t('Appearance'), run: () => settingsAction(() => window.yogurt.settings.setTheme('light')) },
     { id: 'theme-dark', synonyms: ['theme', 'appearance', 'mode', 'dark'], label: t('Dark theme'), group: t('Appearance'), run: () => settingsAction(() => window.yogurt.settings.setTheme('dark')) },
     { id: 'theme-system', synonyms: ['theme', 'appearance', 'mode', 'system'], label: osWords({ mac: t('Match my Mac'), windows: t('Match Windows'), linux: t('Match my system') }), group: t('Appearance'), run: () => settingsAction(() => window.yogurt.settings.setTheme('system')) },

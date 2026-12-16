@@ -1274,5 +1274,18 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "Nelle {settings}, scegli «Non fare nulla» per il tasto Globo.",
   "Keyboard settings": "impostazioni della tastiera",
   "Turn on Yogurt": "Attiva Yogurt",
-  "If it’s missing, drag the icon into the list.": "Se non compare, trascina l’icona nell’elenco."
+  "If it’s missing, drag the icon into the list.": "Se non compare, trascina l’icona nell’elenco.",
+  "Couldn't move this folder.": "Impossibile spostare questa cartella.",
+  "Folder path": "Percorso della cartella",
+  "Move to…": "Sposta in…",
+  "Move “{name}” to…": "Sposta “{name}” in…",
+  "New subfolder": "Nuova sottocartella",
+  "Subfolders": "Sottocartelle",
+  "Subfolders of “{name}”": "Sottocartelle di “{name}”",
+  "Top level": "Livello principale",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Anche la sua sottocartella viene eliminata. Tutte le riunioni restano in Riunioni.",
+    "many": "Anche le sue {count} sottocartelle vengono eliminate. Tutte le riunioni restano in Riunioni.",
+    "other": "Anche le sue {count} sottocartelle vengono eliminate. Tutte le riunioni restano in Riunioni."
+  }
 }

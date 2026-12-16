@@ -1211,5 +1211,17 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "{settings} গ্লোব কী-এর জন্য «কিছুই করবেন না» বেছে নিন।",
   "Keyboard settings": "কীবোর্ড সেটিংসে",
   "Turn on Yogurt": "Yogurt চালু করুন",
-  "If it’s missing, drag the icon into the list.": "তালিকায় না থাকলে আইকনটি টেনে সেখানে রাখুন।"
+  "If it’s missing, drag the icon into the list.": "তালিকায় না থাকলে আইকনটি টেনে সেখানে রাখুন।",
+  "Couldn't move this folder.": "এই ফোল্ডারটি সরানো যায়নি।",
+  "Folder path": "ফোল্ডারের পথ",
+  "Move to…": "সরান…",
+  "Move “{name}” to…": "“{name}” কোথায় সরাবেন?",
+  "New subfolder": "নতুন সাবফোল্ডার",
+  "Subfolders": "সাবফোল্ডার",
+  "Subfolders of “{name}”": "“{name}”-এর সাবফোল্ডার",
+  "Top level": "সর্বোচ্চ স্তর",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "এর সাবফোল্ডারটিও মুছে যাবে। সব মিটিং মিটিং-এ থেকে যাবে।",
+    "other": "এর {count}টি সাবফোল্ডারও মুছে যাবে। সব মিটিং মিটিং-এ থেকে যাবে।"
+  }
 }

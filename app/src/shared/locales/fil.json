@@ -1232,5 +1232,17 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "Sa {settings}, piliin ang “Do Nothing” para sa Globe key.",
   "Keyboard settings": "mga setting ng Keyboard",
   "Turn on Yogurt": "I-on ang Yogurt",
-  "If it’s missing, drag the icon into the list.": "Kung wala ito, i-drag ang icon sa listahan."
+  "If it’s missing, drag the icon into the list.": "Kung wala ito, i-drag ang icon sa listahan.",
+  "Couldn't move this folder.": "Hindi mailipat ang folder na ito.",
+  "Folder path": "Path ng folder",
+  "Move to…": "Ilipat sa…",
+  "Move “{name}” to…": "Ilipat ang “{name}” sa…",
+  "New subfolder": "Bagong subfolder",
+  "Subfolders": "Mga subfolder",
+  "Subfolders of “{name}”": "Mga subfolder ng “{name}”",
+  "Top level": "Pinakaitaas na antas",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Made-delete din ang subfolder nito. Mananatili ang lahat ng meeting sa Mga Meeting.",
+    "other": "Made-delete din ang {count} subfolder nito. Mananatili ang lahat ng meeting sa Mga Meeting."
+  }
 }

@@ -8,7 +8,7 @@
   "tools": [
     {
       "name": "list_folders",
-      "description": "The folders the person files meetings in: id, name and how many meetings each holds. Pass a folder to list_meetings or search to read only its meetings.",
+      "description": "The folders the person files meetings in, as a tree in sidebar order: id, name, parent (the id of the folder it is inside, null at the top), path (like \"Acme / Project 1\": two folders can share a name under different parents) and how many meetings each holds directly. Pass a folder to list_meetings or search to read its meetings and those of the folders inside it.",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -21,7 +21,7 @@
     },
     {
       "name": "list_meetings",
-      "description": "Meetings recorded in Yogurt, newest first: id, link (yogurt://meeting/<id>: give it to the person to open the meeting in Yogurt), title, start and end (ISO times), people invited (attendees: name and email from the calendar), call app, and the folders it is in. Optional query finds meetings by words in their title, transcript or notes; optional folder keeps only that folder's meetings; optional person keeps only meetings with them.",
+      "description": "Meetings recorded in Yogurt, newest first: id, link (yogurt://meeting/<id>: give it to the person to open the meeting in Yogurt), title, start and end (ISO times), people invited (attendees: name and email from the calendar), call app, and the folders it is in. Optional query finds meetings by words in their title, transcript or notes; optional folder keeps only that folder's meetings, and those of its subfolders; optional person keeps only meetings with them.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -30,7 +30,7 @@
           },
           "folder": {
             "type": "string",
-            "description": "Only meetings in this folder: its id or name, from list_folders"
+            "description": "Only meetings in this folder and the folders inside it: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)"
           },
           "person": {
             "type": "string",
@@ -130,7 +130,7 @@
           },
           "folder": {
             "type": "string",
-            "description": "Only meetings in this folder: its id or name, from list_folders"
+            "description": "Only meetings in this folder and the folders inside it: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)"
           },
           "person": {
             "type": "string",
@@ -162,7 +162,7 @@
           },
           "folder": {
             "type": "string",
-            "description": "Only meetings in this folder"
+            "description": "Only meetings in this folder and the folders inside it (id, path like Acme/Project 1, or a name only one folder has)"
           },
           "meeting_ids": {
             "type": "array",
@@ -311,13 +311,17 @@
     },
     {
       "name": "create_folder",
-      "description": "Makes a new folder for filing meetings. Gives its id and name.",
+      "description": "Makes a new folder for filing meetings, at the top level or inside another folder (parent). Two folders can share a name under different parents, but not inside the same one. Gives its id and name.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
             "description": "At most 200 characters"
+          },
+          "parent": {
+            "type": "string",
+            "description": "The folder to put it inside: its id, path or name, as for folder. Left out: the top level"
           }
         },
         "required": [
@@ -339,7 +343,7 @@
         "properties": {
           "folder": {
             "type": "string",
-            "description": "The folder: its id or name, from list_folders"
+            "description": "The folder: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)"
           },
           "name": {
             "type": "string",
@@ -359,14 +363,40 @@
       }
     },
     {
-      "name": "delete_folder",
-      "description": "Deletes a folder. Its meetings stay, just no longer filed in it.",
+      "name": "move_folder",
+      "description": "Moves a folder, with the folders inside it, into another folder, or to the top level when parent is left out. Never into itself or a folder inside it.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "folder": {
             "type": "string",
-            "description": "The folder: its id or name, from list_folders"
+            "description": "The folder: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)"
+          },
+          "parent": {
+            "type": "string",
+            "description": "The folder to put it inside: its id, path or name, as for folder. Left out: the top level"
+          }
+        },
+        "required": [
+          "folder"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "delete_folder",
+      "description": "Deletes a folder and the folders inside it. Their meetings stay, just no longer filed in them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "The folder: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)"
           }
         },
         "required": [
@@ -388,7 +418,7 @@
         "properties": {
           "folder": {
             "type": "string",
-            "description": "The folder: its id or name, from list_folders"
+            "description": "The folder: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)"
           },
           "id": {
             "type": "string",
@@ -415,7 +445,7 @@
         "properties": {
           "folder": {
             "type": "string",
-            "description": "The folder: its id or name, from list_folders"
+            "description": "The folder: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)"
           },
           "id": {
             "type": "string",
@@ -1124,11 +1154,11 @@
           },
           "folder": {
             "type": "string",
-            "description": "A folder to file it in: its id or name, from list_folders"
+            "description": "A folder to file it in: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)"
           },
           "create_folder": {
             "type": "boolean",
-            "description": "Make the folder when there is none by that name"
+            "description": "Make the folder when there is none by that name (a path like Acme/Project 1 makes Project 1 inside Acme when Acme exists)"
           },
           "write_summary": {
             "type": "boolean",
@@ -1230,11 +1260,11 @@
                 },
                 "folder": {
                   "type": "string",
-                  "description": "A folder to file it in: its id or name, from list_folders"
+                  "description": "A folder to file it in: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)"
                 },
                 "create_folder": {
                   "type": "boolean",
-                  "description": "Make the folder when there is none by that name"
+                  "description": "Make the folder when there is none by that name (a path like Acme/Project 1 makes Project 1 inside Acme when Acme exists)"
                 },
                 "write_summary": {
                   "type": "boolean",

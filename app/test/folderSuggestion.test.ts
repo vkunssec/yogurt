@@ -24,4 +24,9 @@ describe('folder suggestion', () => {
     for (const patch of [{ hasFolders: false }, { filed: true }, { trashed: true }, { summary: false }, { recording: true }, { state: 'pending' }, { state: 'accepted' }, { state: 'dismissed' }, { attempted: 'v1' }]) expect(shouldSuggestFolder({ ...input, ...patch })).toBe(false)
     expect(shouldSuggestFolder({ ...input, attempted: 'v0' })).toBe(true)
   })
+  it('tells two folders with the same name apart by their path', () => {
+    const twins = [{ id: 'a', name: 'Acme / Project 1' }, { id: 'b', name: 'Beta / Project 1' }]
+    expect(parseFolderSuggestion('{"folder":"Beta / Project 1","confidence":0.9}', twins)).toEqual({ folderId: 'b', confidence: 0.9 })
+    expect(parseFolderSuggestion('{"folder":"Project 1","confidence":0.9}', twins).folderId).toBeNull()
+  })
 })

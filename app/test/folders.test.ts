@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { openStore, type Store } from '../src/main/store'
 import { DatabaseSync } from 'node:sqlite'
 import { mergeBackup } from '../src/main/backup'
+import { folderRows } from '../src/shared/folderTree'
 
 const dirs: string[] = []
 const stores: Store[] = []
@@ -25,15 +26,11 @@ const meeting = (s: Store, title: string, startedAt: number) => s.createMeeting(
 describe('folders', () => {
   it('persists a chosen order, keeps it after rename, and appends new folders', () => {
     const s = fresh(), a = s.createFolder('Alpha'), b = s.createFolder('Beta'), c = s.createFolder('Gamma')
-    expect(s.reorderFolders([c.id, a.id, b.id])).toBe(true)
+    expect(s.moveFolder(c.id, null, a.id)).toBe(true)
     s.renameFolder(c.id, 'Zeta')
     const d = s.createFolder('A new folder')
     const file = String((s.db.prepare('PRAGMA database_list').get() as { file: string }).file)
     const reopened = openStore(file); stores.push(reopened)
-    expect(reopened.folders().map(f => f.id)).toEqual([c.id, a.id, b.id, d.id])
-    expect(reopened.reorderFolders([a.id, a.id, b.id, d.id])).toBe(false)
-    expect(reopened.reorderFolders([a.id, b.id])).toBe(false)
-    expect(reopened.reorderFolders([a.id, b.id, c.id, 'missing'])).toBe(false)
     expect(reopened.folders().map(f => f.id)).toEqual([c.id, a.id, b.id, d.id])
   })
 
@@ -195,4 +192,55 @@ it('keeps folder suggestions across reopening and does not resurrect dismissed o
   reopened.dismissFolderSuggestion(m.id)
   s.saveFolderSuggestion(m.id, { folderId: f.id, confidence: 1 }, 'folders-v2')
   expect(s.folderSuggestion(m.id).state).toBe('dismissed')
+})
+
+describe('nested folders', () => {
+  const mk = (s: Store, name: string, parent?: string) => s.createFolder(name, undefined, parent)!
+  const names = (s: Store) => s.folders().map((f) => f.name)
+  const parentOf = (s: Store, id: string) => s.folder(id)?.parentId
+
+  it('creates inside a parent, and refuses a parent that is not there', () => {
+    const s = fresh(), a = mk(s, 'A'), b = mk(s, 'B', a.id)
+    expect(parentOf(s, b.id)).toBe(a.id)
+    expect(s.createFolder('C', undefined, 'missing')).toBeUndefined()
+  })
+
+  it('moves before a sibling, into a folder, to the top, and refuses a cycle or a missing folder', () => {
+    const s = fresh(), a = mk(s, 'A'), b = mk(s, 'B'), c = mk(s, 'C'), d = mk(s, 'D', a.id)
+    expect(s.moveFolder(c.id, null, a.id)).toBe(true)
+    expect(names(s).filter((n) => n !== 'D')).toEqual(['C', 'A', 'B'])
+    expect(s.moveFolder(b.id, a.id, d.id)).toBe(true)
+    expect(parentOf(s, b.id)).toBe(a.id)
+    expect(names(s).indexOf('B')).toBeLessThan(names(s).indexOf('D'))
+    expect(s.moveFolder(a.id, d.id, null)).toBe(false)
+    expect(s.moveFolder(a.id, a.id, null)).toBe(false)
+    expect(s.moveFolder('missing', null, null)).toBe(false)
+    expect(s.moveFolder(a.id, 'missing', null)).toBe(false)
+    expect(s.moveFolder(b.id, null, null)).toBe(true)
+    expect(parentOf(s, b.id)).toBeUndefined()
+    expect(names(s).at(-1)).toBe('B')
+  })
+
+  it('deletes the subtree only, and its meetings stay; a subtree read counts a meeting once', () => {
+    const s = fresh(), a = mk(s, 'A'), b = mk(s, 'B', a.id), c = mk(s, 'C', a.id), other = mk(s, 'Other')
+    const m = meeting(s, 'In two', 1000), n = meeting(s, 'In A', 2000)
+    s.addToFolder(b.id, m.id); s.addToFolder(c.id, m.id); s.addToFolder(a.id, n.id); s.addToFolder(other.id, n.id)
+    expect(s.folderMeetingIds(a.id)).toEqual([n.id])
+    expect(s.folderMeetingIds(a.id, true)).toEqual([n.id, m.id])
+    s.deleteFolder(a.id)
+    expect(names(s)).toEqual(['Other'])
+    expect(s.meeting(m.id)).toBeTruthy()
+    expect(s.folderMeetingIds(other.id)).toEqual([n.id])
+  })
+
+  it('a backup with a tree keeps it, in an empty library and in one with other folders; an orphaned child reads as top level', () => {
+    const from = fresh(), a = mk(from, 'A'), b = mk(from, 'B', a.id), c = mk(from, 'C', b.id)
+    for (const into of [fresh(), (() => { const s = fresh(); mk(s, 'Mine'); return s })()]) {
+      mergeBackup(into.db, from.db)
+      expect([a, b, c].map((f) => parentOf(into, f.id))).toEqual([undefined, a.id, b.id])
+    }
+    const into = fresh()
+    into.db.prepare('INSERT INTO folders (id, name, created_at, parent_id) VALUES (?, ?, ?, ?)').run('orphan', 'Orphan', 1, 'gone')
+    expect(folderRows(into.folders()).map((r) => [r.folder.name, r.depth])).toEqual([['Orphan', 0]])
+  })
 })

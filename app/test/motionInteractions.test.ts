@@ -22,6 +22,7 @@ import { AskConversation } from '../src/renderer/src/components/AskConversation'
 import type { ConversationView, Folder, MeetingSearch as SearchRequest, MeetingSearchPage, MissingPermission, SearchResult, WidgetView } from '../src/shared/types'
 import { Workspace } from '../src/renderer/src/components/Workspace'
 import { FoldersNav } from '../src/renderer/src/components/FoldersNav'
+import { DeleteFolder, FolderName, MoveFolderDialog } from '../src/renderer/src/components/FolderDialogs'
 import { SettingsToggle } from '../src/renderer/src/components/SettingsToggle'
 import { toasts, TrashToast, setToastDialog } from '../src/renderer/src/components/TrashToast'
 import { NoteDate } from '../src/renderer/src/components/NoteDate'
@@ -230,16 +231,22 @@ it.each([false, true])('returns through a replaced dialog to the original opener
 
 it.each([false, true])('springs folder positions within the list and respects reduced motion (%s)', reduced => {
   vi.stubGlobal('window', { matchMedia: () => ({ matches: reduced }) })
-  const folders = [{ id: 'f1', name: 'Planning', icon: 'calendar' as const, color: 'violet' as const, count: 2, createdAt: 1 }]
+  const folders = [{ id: 'f1', name: 'Planning', icon: 'calendar' as const, color: 'violet' as const, count: 2, createdAt: 1 }, { id: 'f2', name: 'Hiring', icon: 'folder' as const, color: 'default' as const, count: 0, createdAt: 2 }]
   const nav = renderer(() => FoldersNav({ folders, route: '', go() {} }))()
   const group = find(nav, 'folder-reorder-list')
-  expect(group.props).toMatchObject({ axis: 'y', layout: 'position', layoutRoot: true })
+  expect(group.props).toMatchObject({ layout: 'position', layoutRoot: true, role: 'list' })
   const item = group.props.children[0]
   const row = find(renderer(() => item.type(item.props))(), 'sidebar-folder')
   expect(row.props.layout).toBe('position')
-  expect(row.props.dragControls).toBeDefined()
-  expect(row.props.onDragStart).toBeTypeOf('function')
   expect(row.props.transition).toEqual(reduced ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 })
+  const setData = vi.fn(), onDragStart = vi.fn()
+  const opener = find(renderer(() => item.type({ ...item.props, onDragStart }))(), 'sidebar-folder-open').props
+  expect(opener.draggable).toBe(true)
+  const dataTransfer = { setData, effectAllowed: '' }
+  opener.onDragStart({ dataTransfer })
+  expect(setData).toHaveBeenCalledExactlyOnceWith('application/x-yogurt-folder', 'f1')
+  expect(dataTransfer.effectAllowed).toBe('move')
+  expect(onDragStart).toHaveBeenCalledOnce()
 })
 
 const folder: Folder = { id: 'f', name: 'Planning', icon: 'folder', color: 'default', count: 0, createdAt: 1 }
@@ -607,9 +614,219 @@ it.each(['button', 'right-click', 'keyboard'])('opens the same folder actions vi
   const result = render()
   expect(find(result, 'sidebar-folder-more').props['aria-expanded']).toBe(true)
   const menu = find(result, 'sidebar-folder-menu')
-  for (const action of ['appearance', 'rename', 'up', 'down', 'delete']) {
+  for (const action of ['new-subfolder', 'appearance', 'rename', 'move', 'up', 'down', 'delete']) {
     expect(find(menu, 'sidebar-folder-' + action).props.role).toBe('menuitem')
   }
+})
+
+const tree: Folder[] = [
+  { id: 'a', name: 'Acme', icon: 'folder', color: 'default', count: 0, createdAt: 1 },
+  { id: 'a1', name: 'Project 1', icon: 'folder', color: 'default', count: 0, createdAt: 2, parentId: 'a' },
+  { id: 'a2', name: 'Project 2', icon: 'folder', color: 'default', count: 0, createdAt: 3, parentId: 'a' },
+  { id: 'b', name: 'Personal', icon: 'folder', color: 'default', count: 0, createdAt: 4 },
+]
+function treeWindow(yogurt: object = {}) {
+  const stored = new Map<string, string>()
+  vi.stubGlobal('window', { yogurt, matchMedia: () => ({ matches: true }), localStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) } })
+  return stored
+}
+const rowOf = (nav: ReactNode, id: string) => (find(nav, 'folder-reorder-list').props.children as ReactElement<any>[]).find(row => row.props.folder.id === id)!
+const drawRow = (row: ReactElement<any>) => renderer(() => (row.type as Function)(row.props))()
+
+it('draws nested folders as a tree, remembers a closed parent and opens the ancestors of the current folder', () => {
+  const stored = treeWindow()
+  let route = ''
+  const mount = () => renderer(() => FoldersNav({ folders: tree, route, go() {} }))
+  let render = mount()
+  const ids = () => (find(render(), 'folder-reorder-list').props.children as ReactElement<any>[]).map(row => row.props.folder.id)
+  expect(ids()).toEqual(['a', 'a1', 'a2', 'b'])
+  expect(find(render(), 'folder-reorder-list').props['data-tree']).toBe(true)
+  const child = find(drawRow(rowOf(render(), 'a2')), 'sidebar-folder')
+  expect(child.props).toMatchObject({ role: 'listitem', 'aria-level': 2, 'aria-posinset': 2, 'aria-setsize': 2 })
+  expect(child.props.style['--folder-depth']).toBe(1)
+  expect(() => find(drawRow(rowOf(render(), 'b')), 'sidebar-folder-toggle')).toThrow('Missing sidebar-folder-toggle')
+  const toggle = find(drawRow(rowOf(render(), 'a')), 'sidebar-folder-toggle').props
+  expect(toggle).toMatchObject({ 'aria-expanded': true, 'aria-label': 'Subfolders of “Acme”' })
+  toggle.onClick()
+  expect(ids()).toEqual(['a', 'b'])
+  expect(JSON.parse(stored.get('sidebar.foldersClosed')!)).toEqual(['a'])
+  render = mount()
+  expect(ids()).toEqual(['a', 'b'])
+  expect(find(drawRow(rowOf(render(), 'a')), 'sidebar-folder-toggle').props['aria-expanded']).toBe(false)
+  route = '/folder/a2'
+  render()
+  for (const [effect] of vi.mocked(useEffect).mock.calls) effect()
+  expect(ids()).toEqual(['a', 'a1', 'a2', 'b'])
+  expect(JSON.parse(stored.get('sidebar.foldersClosed')!)).toEqual([])
+})
+
+it.each([
+  ['a2', 'ArrowUp', false, ['a2', 'a', 'a1']], ['a1', 'ArrowDown', false, ['a1', 'a', null]], ['b', 'ArrowUp', false, ['b', null, 'a']],
+  ['a2', 'ArrowRight', false, ['a2', 'a1', null]], ['a2', 'ArrowLeft', false, ['a2', null, 'b']],
+  ['a2', 'ArrowLeft', true, ['a2', 'a1', null]], ['a2', 'ArrowRight', true, ['a2', null, 'b']],
+  ['a1', 'ArrowUp', false, null], ['a1', 'ArrowRight', false, null], ['a', 'ArrowLeft', false, null],
+] as const)('moves %s with Alt+%s (rtl %s)', async (id, key, rtl, args) => {
+  const move = vi.fn(async () => true)
+  treeWindow({ folders: { move } })
+  const render = renderer(() => FoldersNav({ folders: tree, route: '', go() {} }))
+  const opener = find(drawRow(rowOf(render(), id)), 'sidebar-folder-open').props
+  expect(opener['aria-keyshortcuts']).toBe('Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight')
+  const preventDefault = vi.fn()
+  opener.onKeyDown({ key, altKey: true, preventDefault, currentTarget: { matches: () => rtl } })
+  expect(preventDefault).toHaveBeenCalledOnce()
+  if (args) expect(move).toHaveBeenCalledExactlyOnceWith(...args)
+  else expect(move).not.toHaveBeenCalled()
+  await Promise.resolve()
+})
+
+it('opens and closes a parent with plain arrows and steps out to the parent row', () => {
+  treeWindow()
+  const render = renderer(() => FoldersNav({ folders: tree, route: '', go() {} }))
+  const press = (id: string, key: string) => find(drawRow(rowOf(render(), id)), 'sidebar-folder-open').props.onKeyDown({ key, preventDefault() {}, currentTarget: { matches: () => false } })
+  press('a', 'ArrowLeft')
+  expect(find(drawRow(rowOf(render(), 'a')), 'sidebar-folder-toggle').props['aria-expanded']).toBe(false)
+  press('a', 'ArrowRight')
+  expect(find(drawRow(rowOf(render(), 'a')), 'sidebar-folder-toggle').props['aria-expanded']).toBe(true)
+  const parent = { focus: vi.fn() }
+  vi.stubGlobal('CSS', { escape: (s: string) => s })
+  find(render(), 'folder-reorder-list').props.ref.current = { querySelector: (selector: string) => selector === '[data-folder="a"]>.workspace-nav' ? parent : null }
+  press('a1', 'ArrowLeft')
+  expect(parent.focus).toHaveBeenCalledOnce()
+})
+
+it('draws a move at once and puts it back with the retry toast when main refuses it', async () => {
+  const add = watchRetryToast()
+  let answer!: (ok: boolean) => void
+  treeWindow({ folders: { move: () => new Promise<boolean>(resolve => { answer = resolve }) } })
+  const render = renderer(() => FoldersNav({ folders: tree, route: '', go() {} }))
+  const ids = () => (find(render(), 'folder-reorder-list').props.children as ReactElement<any>[]).map(row => row.props.folder.id)
+  rowOf(render(), 'a2').props.moves.up()
+  expect(ids()).toEqual(['a', 'a2', 'a1', 'b'])
+  expect(rowOf(render(), 'b').props.draggable).toBe(false)
+  answer(false)
+  await vi.waitFor(() => expect(add).toHaveBeenCalledExactlyOnceWith({ type: 'error', title: "Yogurt couldn't make that change. Try again." }))
+  expect(ids()).toEqual(['a', 'a1', 'a2', 'b'])
+})
+
+it('drops a dragged folder inside, before or after a row or at the end of the top level, and never into itself', () => {
+  const move = vi.fn(async () => true)
+  treeWindow({ folders: { move } })
+  const render = renderer(() => FoldersNav({ folders: tree, route: '', go() {} }))
+  const event = (id: string | undefined, y: number, types = ['application/x-yogurt-folder']) => {
+    const row = id && { dataset: { folder: id }, getBoundingClientRect: () => ({ top: 100, height: 28 }) }
+    return { target: { closest: () => row ?? null }, clientY: y, preventDefault: vi.fn(), dataTransfer: { types, dropEffect: '', getData: () => '' } }
+  }
+  const nav = () => find(render(), 'sidebar-folders').props
+  rowOf(render(), 'a').props.onDragStart()
+  expect(rowOf(render(), 'a').props.dragging).toBe(true)
+  const into = event('a1', 114)
+  nav().onDragOver(into)
+  expect(into.preventDefault).not.toHaveBeenCalled()
+  const inside = event('b', 114)
+  nav().onDragOver(inside)
+  expect(inside.preventDefault).toHaveBeenCalledOnce()
+  expect(inside.dataTransfer.dropEffect).toBe('move')
+  expect(rowOf(render(), 'b').props.drop).toBe('inside')
+  nav().onDrop(event('b', 114))
+  expect(move).toHaveBeenLastCalledWith('a', 'b', null)
+  expect(rowOf(render(), 'b').props.drop).toBeUndefined()
+  rowOf(render(), 'b').props.onDragEnd()
+  const fresh = renderer(() => FoldersNav({ folders: tree, route: '', go() {} }))
+  const freshNav = () => find(fresh(), 'sidebar-folders').props
+  rowOf(fresh(), 'b').props.onDragStart()
+  freshNav().onDragOver(event('a1', 102))
+  expect(rowOf(fresh(), 'a1').props.drop).toBe('before')
+  freshNav().onDrop(event('a1', 102))
+  expect(move).toHaveBeenLastCalledWith('b', 'a', 'a1')
+  rowOf(fresh(), 'b').props.onDragEnd()
+})
+
+it('drops a folder after an open parent as its first child, and at the end of the top level from the heading', async () => {
+  const move = vi.fn(async () => true)
+  treeWindow({ folders: { move } })
+  const render = renderer(() => FoldersNav({ folders: tree, route: '', go() {} }))
+  const event = (id: string | undefined, y: number) => ({
+    target: { closest: () => id ? { dataset: { folder: id }, getBoundingClientRect: () => ({ top: 0, height: 28 }) } : null },
+    clientY: y, preventDefault: vi.fn(), dataTransfer: { types: ['application/x-yogurt-folder'], dropEffect: '', getData: () => '' },
+  })
+  const nav = () => find(render(), 'sidebar-folders').props
+  rowOf(render(), 'b').props.onDragStart()
+  nav().onDragOver(event('a', 26))
+  const after = find(drawRow(rowOf(render(), 'a')), 'sidebar-folder')
+  expect(after.props['data-drop-line']).toBe('after')
+  expect(after.props.style['--drop-depth']).toBe(1)
+  nav().onDrop(event('a', 26))
+  expect(move).toHaveBeenLastCalledWith('b', 'a', 'a1')
+  await vi.waitFor(() => expect(rowOf(render(), 'a2').props.draggable).toBe(true))
+  rowOf(render(), 'a2').props.onDragStart()
+  const end = event(undefined, 0)
+  nav().onDragOver(end)
+  expect(end.preventDefault).toHaveBeenCalledOnce()
+  expect(find(render(), 'folder-reorder-list').props['data-drop-end']).toBe(true)
+  nav().onDrop(event(undefined, 0))
+  expect(move).toHaveBeenLastCalledWith('a2', null, null)
+})
+
+it('takes a dragged meeting onto any row, a subfolder included', () => {
+  treeWindow()
+  const render = renderer(() => FoldersNav({ folders: tree, route: '', go() {} }))
+  const over = { target: { closest: () => ({ dataset: { folder: 'a1' } }) }, clientY: 0, preventDefault: vi.fn(), dataTransfer: { types: ['application/x-yogurt-meeting'], dropEffect: '' } }
+  find(render(), 'sidebar-folders').props.onDragOver(over)
+  expect(over.preventDefault).toHaveBeenCalledOnce()
+  expect(over.dataTransfer.dropEffect).toBe('link')
+  expect(find(drawRow(rowOf(render(), 'a1')), 'sidebar-folder-open').props['data-drop']).toBe(true)
+})
+
+it('creates a subfolder from the menu, moves a folder with Move to…, and counts the subfolders a delete takes', () => {
+  treeWindow()
+  let route = '/folder/a2'
+  const go = vi.fn((next: string) => { route = next })
+  const render = renderer(() => FoldersNav({ folders: tree, route, go }))
+  rowOf(render(), 'a').props.onSubfolder()
+  const naming = find(render(), 'FolderName')
+  expect(naming.props.parentId).toBe('a')
+  naming.props.onDone({ id: 'new' })
+  expect(go).toHaveBeenLastCalledWith('/folder/new')
+  rowOf(render(), 'a1').props.onMoveTo()
+  const dialog = find(render(), 'MoveFolderDialog')
+  expect(dialog.props.folder.id).toBe('a1')
+  dialog.props.onDone(null)
+  expect(() => find(render(), 'MoveFolderDialog')).toThrow('Missing MoveFolderDialog')
+  route = '/folder/a2'
+  rowOf(render(), 'a').props.onDelete()
+  const remove = find(render(), 'DeleteFolder')
+  expect(remove.props.subfolders).toBe(2)
+  remove.props.onDone(true)
+  expect(go).toHaveBeenLastCalledWith('')
+  rowOf(render(), 'b').props.onDelete()
+  expect(find(render(), 'DeleteFolder').props.subfolders).toBe(0)
+})
+
+it('offers every folder but the moving one and its subfolders as a place to move to, the current one checked', async () => {
+  const move = vi.fn(async () => true), onDone = vi.fn()
+  treeWindow({ folders: { move } })
+  const dialog = renderer(() => MoveFolderDialog({ folder: tree[1], folders: [...tree, { id: 'deep', name: 'Deep', icon: 'folder', color: 'default', count: 0, createdAt: 5, parentId: 'a1' }], onDone }))() as ReactElement<any>
+  expect(dialog.props).toMatchObject({ testId: 'folder-move-dialog', title: 'Move “Project 1” to…' })
+  const targets: ReactElement<any>[] = dialog.props.children[0].props.children
+  expect(targets.map(b => b.props['data-folder'])).toEqual(['', 'a', 'a2', 'b'])
+  expect(targets.map(b => b.props.style['--folder-depth'])).toEqual([0, 0, 1, 0])
+  const current = targets[1].props
+  expect(current).toMatchObject({ disabled: true, 'aria-current': 'location' })
+  expect(targets[0].props.children[1].props.children).toBe('Top level')
+  expect(targets[0].props['data-dialog-focus']).toBe(true)
+  targets[0].props.onClick()
+  await vi.waitFor(() => expect(onDone).toHaveBeenCalledExactlyOnceWith(null))
+  expect(move).toHaveBeenCalledExactlyOnceWith('a1', null, null)
+})
+
+it('says how many subfolders a delete takes, and names a new subfolder', () => {
+  treeWindow()
+  const copy = (subfolders?: number) => (renderer(() => DeleteFolder({ folder: tree[0], subfolders, onDone() {} }))() as ReactElement<any>).props.description
+  expect(copy()).toBe('Only the folder is deleted. Its meetings stay in Meetings.')
+  expect(copy(1)).toBe('Its subfolder is deleted too. Every meeting stays in Meetings.')
+  expect(copy(3)).toBe('Its 3 subfolders are deleted too. Every meeting stays in Meetings.')
+  expect((renderer(() => FolderName({ parentId: 'a', onDone() {} }))() as ReactElement<any>).props.title).toBe('New subfolder')
+  expect((renderer(() => FolderName({ onDone() {} }))() as ReactElement<any>).props.title).toBe('New folder')
 })
 
 function find(node: ReactNode, testId: string): ReactElement<any> {

@@ -1,4 +1,5 @@
 import { attachContext, chipScope, contextKey, type ContextChip, type ContextTarget } from '../../shared/askContext'
+import { folderSubtreeIds } from '../../shared/folderTree'
 import { resolvePeople } from '../people'
 import type { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
@@ -185,9 +186,13 @@ export class Library {
       return { ...c, title: String(r?.title ?? '').trim() }
     })
   }
+  private folderTree() {
+    return (this.db.prepare('SELECT id, parent_id FROM folders ORDER BY position, created_at').all() as Row[]).map(r => ({ id: String(r.id), ...(r.parent_id == null ? {} : { parentId: String(r.parent_id) }) }))
+  }
+  /** a folder chip covers the folder and everything below it */
   scope(chips: ContextChip[]) {
     return chipScope(chips, id => !!this.db.prepare('SELECT 1 FROM meetings WHERE id = ? AND trashed_at IS NULL').get(id),
-      id => (this.db.prepare('SELECT meeting_id FROM folder_meetings WHERE folder_id = ?').all(id) as Row[]).map(r => String(r.meeting_id)))
+      id => (this.db.prepare('SELECT meeting_id FROM folder_meetings WHERE folder_id IN (SELECT value FROM json_each(?))').all(JSON.stringify(folderSubtreeIds(this.folderTree(), id))) as Row[]).map(r => String(r.meeting_id)))
   }
   current(chips: ContextChip[], fresh = false): string {
     const key = contextKey(chips)

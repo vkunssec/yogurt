@@ -1175,5 +1175,14 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "Dalam {settings}, pilih “Jangan Buat Apa-apa” untuk kekunci Glob.",
   "Keyboard settings": "seting papan kekunci",
   "Turn on Yogurt": "Hidupkan Yogurt",
-  "If it’s missing, drag the icon into the list.": "Jika tiada, seret ikon ke dalam senarai."
+  "If it’s missing, drag the icon into the list.": "Jika tiada, seret ikon ke dalam senarai.",
+  "Couldn't move this folder.": "Folder ini tidak dapat dialihkan.",
+  "Folder path": "Laluan folder",
+  "Move to…": "Alih ke…",
+  "Move “{name}” to…": "Alih “{name}” ke…",
+  "New subfolder": "Subfolder baharu",
+  "Subfolders": "Subfolder",
+  "Subfolders of “{name}”": "Subfolder bagi “{name}”",
+  "Top level": "Peringkat teratas",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": "{count} subfolder-nya turut dipadam. Semua mesyuarat kekal dalam Mesyuarat."
 }

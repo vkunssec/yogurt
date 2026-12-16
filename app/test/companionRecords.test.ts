@@ -15,6 +15,15 @@ const head = () => changesSince(store, 0, 10_000).cursor
 const keys = (changes: Change[]) => changes.map((c) => `${c.entity}:${c.id}${c.deleted ? ':deleted' : ''}`)
 
 describe('companion change log', () => {
+  it('a folder created inside another carries its parent, and moving one logs it again', () => {
+    const top = store.createFolder('Top'), a = store.createFolder('A', undefined, top.id)!, b = store.createFolder('B')
+    const since = head()
+    expect(store.moveFolder(a.id, b.id, null)).toBe(true)
+    const { changes } = changesSince(store, since, 100)
+    expect(keys(changes)).toEqual([`folder:${a.id}`])
+    expect(changes[0].record).toMatchObject({ id: a.id, parentId: b.id })
+  })
+
   it('a new meeting, a notes edit, transcript lines and a folder change each appear once after the cursor', () => {
     const since = head()
     const m = store.createMeeting({ ...base, title: 'Banana sync', startedAt: 1000, attendees: [{ name: 'Ada Example', email: 'ada@example.com' }] })
@@ -35,7 +44,7 @@ describe('companion change log', () => {
     expect(rec('meeting')).toEqual({ id: m.id, title: 'Banana sync', startedAt: 1000, endedAt: 2000, attendees: [{ name: 'Ada Example', email: 'ada@example.com' }], app: 'Zoom', trashedAt: null, language: null })
     expect(rec('notes')).toEqual({ meetingId: m.id, mine: 'second', summary: '## Summary', mineHash: notesHash('second') })
     expect(rec('segments')).toEqual({ meetingId: m.id, oneMic: false, segments: [{ startMs: 0, endMs: 900, speaker: 'me', text: 'hello there' }, { startMs: 1000, endMs: 1900, speaker: null, text: 'hi back' }] })
-    expect(rec('folder')).toEqual({ id: f.id, name: 'Fruit', createdAt: f.createdAt })
+    expect(rec('folder')).toEqual({ id: f.id, name: 'Fruit', createdAt: f.createdAt, parentId: null })
     expect(rec('folderMembers')).toEqual({ folderId: f.id, meetingIds: [m.id] })
     expect(rec('people')).toEqual({ email: 'ada@example.com', displayName: null })
     // nothing new: nothing after the cursor

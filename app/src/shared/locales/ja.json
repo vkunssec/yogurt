@@ -1175,5 +1175,14 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "{settings}で地球儀キーを「何もしない」に設定してください。",
   "Keyboard settings": "キーボード設定",
   "Turn on Yogurt": "Yogurtをオンにする",
-  "If it’s missing, drag the icon into the list.": "表示されない場合は、アイコンをリストにドラッグしてください。"
+  "If it’s missing, drag the icon into the list.": "表示されない場合は、アイコンをリストにドラッグしてください。",
+  "Couldn't move this folder.": "このフォルダを移動できませんでした。",
+  "Folder path": "フォルダのパス",
+  "Move to…": "移動先…",
+  "Move “{name}” to…": "「{name}」の移動先…",
+  "New subfolder": "新規サブフォルダ",
+  "Subfolders": "サブフォルダ",
+  "Subfolders of “{name}”": "「{name}」のサブフォルダ",
+  "Top level": "最上位",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": "サブフォルダ{count}件も削除されます。ミーティングはすべてミーティングに残ります。"
 }

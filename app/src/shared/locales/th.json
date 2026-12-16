@@ -1175,5 +1175,14 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "ใน{settings} ให้เลือก “ไม่ต้องทำอะไร” สำหรับปุ่มลูกโลก",
   "Keyboard settings": "การตั้งค่าแป้นพิมพ์",
   "Turn on Yogurt": "เปิดใช้ Yogurt",
-  "If it’s missing, drag the icon into the list.": "หากไม่พบ ให้ลากไอคอนไปไว้ในรายการ"
+  "If it’s missing, drag the icon into the list.": "หากไม่พบ ให้ลากไอคอนไปไว้ในรายการ",
+  "Couldn't move this folder.": "ย้ายโฟลเดอร์นี้ไม่ได้",
+  "Folder path": "เส้นทางโฟลเดอร์",
+  "Move to…": "ย้ายไปที่…",
+  "Move “{name}” to…": "ย้าย “{name}” ไปที่…",
+  "New subfolder": "โฟลเดอร์ย่อยใหม่",
+  "Subfolders": "โฟลเดอร์ย่อย",
+  "Subfolders of “{name}”": "โฟลเดอร์ย่อยของ “{name}”",
+  "Top level": "ระดับบนสุด",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": "โฟลเดอร์ย่อย {count} โฟลเดอร์จะถูกลบด้วย การประชุมทั้งหมดยังอยู่ในการประชุม"
 }

@@ -113,3 +113,18 @@ it('interrupts a running suggestion for recording, then retries after recording 
   recording = false; queue.recordingChanged(); await done
   expect(tries).toBe(2)
 })
+it('lists folders by path, resolves a twin name, and tries again only when a folder moves', async () => {
+  const { store, m, chat, jobs, settled } = setup()
+  const a = store.createFolder('Acme'), b = store.createFolder('Beta')
+  store.createFolder('Project 1', undefined, a.id)
+  const p2 = store.createFolder('Project 1', undefined, b.id)!
+  chat.mockImplementation(async () => JSON.stringify({ folder: 'Project 1', confidence: 0.9 }))
+  jobs.schedule(m.id); await settled()
+  expect(JSON.stringify(chat.mock.calls[0])).toContain('Acme / Project 1')
+  expect(store.folderSuggestion(m.id)).toMatchObject({ state: null, folderId: null })
+  jobs.refresh(); await settled(); expect(chat).toHaveBeenCalledTimes(1)
+  store.moveFolder(p2.id, a.id, null); jobs.refresh(); await settled(); expect(chat).toHaveBeenCalledTimes(2)
+  chat.mockImplementation(async () => JSON.stringify({ folder: 'Acme / Project 1', confidence: 0.9 }))
+  store.moveFolder(p2.id, null, null); jobs.refresh(); await settled()
+  expect(store.folderSuggestion(m.id)).toMatchObject({ state: 'pending' })
+})

@@ -1,6 +1,7 @@
 import { NOTES_MAX } from '../notes'
 import { TITLE_MAX, PEOPLE_MAX } from '../meeting'
-import { Refusal, bool, list, people, str, time, type Args } from './args'
+import { lookupFolder } from '../../shared/folderLookup'
+import { AmbiguousFolder, Refusal, bool, list, people, str, time, type Args } from './args'
 import type { Ctx, McpApp, McpDeps, Tool } from './server'
 import { parseTranscript, timedLines, toSegments, type ImportLine } from './transcriptImport'
 
@@ -28,8 +29,8 @@ const meetingProps = {
   transcript_lines: { type: 'array', description: `The transcript as lines instead, at most ${IMPORT_LINES_MAX}`, items: { type: 'object', properties: { start_ms: { type: 'number' }, end_ms: { type: 'number' }, speaker: { type: 'string' }, text: { type: 'string' } }, required: ['text'] } },
   summary: { type: 'string', description: "The other app's summary (Markdown), kept as the meeting's summary" },
   my_notes: { type: 'string', description: "The person's own notes (Markdown)" },
-  folder: { type: 'string', description: 'A folder to file it in: its id or name, from list_folders' },
-  create_folder: { type: 'boolean', description: 'Make the folder when there is none by that name' },
+  folder: { type: 'string', description: 'A folder to file it in: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)' },
+  create_folder: { type: 'boolean', description: 'Make the folder when there is none by that name (a path like Acme/Project 1 makes Project 1 inside Acme when Acme exists)' },
   write_summary: { type: 'boolean', description: 'Have Yogurt write the summary from the transcript, instead of giving one' },
   source_id: { type: 'string', description: "The meeting's id in the other app: the same one is never brought in twice" },
 }
@@ -84,7 +85,7 @@ export function meetingImporter(d: ImportDeps, folderOf: Ctx['folderOf'], log: C
     const createFolder = bool(a, 'create_folder') === true
     const folderName = str(a, 'folder', { max: 200 })
     let folder: ReturnType<typeof folderOf>
-    try { folder = folderOf(folderName) } catch (e) { if (!(e instanceof Refusal) || !createFolder) throw e }
+    try { folder = folderOf(folderName) } catch (e) { if (!(e instanceof Refusal) || e instanceof AmbiguousFolder || !createFolder) throw e }
     return { title, startedAt, endedAt, attendees, lines, summary: summary?.trim() ? summary : null, mine: mine ?? '', writeSummary, sourceId, folder, newFolder: !folder && createFolder ? folderName : undefined, folders: folderNames(a) }
   }
   /** Folders by name, made when missing (the Granola import files a meeting in each folder it had there) */
@@ -93,14 +94,26 @@ export function meetingImporter(d: ImportDeps, folderOf: Ctx['folderOf'], log: C
     for (const [i, v] of (list(a, 'folders', { max: 100 }) ?? []).entries()) {
       if (typeof v !== 'string') throw new Refusal(`folders[${i}] must be text.`)
       const name = v.replace(/\s+/g, ' ').trim().slice(0, 200)
+      try { folderOf(name) } catch (e) { if (e instanceof AmbiguousFolder) throw e }
       if (name && !names.some(n => n.toLowerCase() === name.toLowerCase())) names.push(name)
     }
     return names
   }
-  // the names are already unique, so a folder made here is never looked up again
+  /**
+   * The folder by id, path or name, made when missing at the top level under that name. nest (only the folder asked
+   * for by create_folder): a path like "Acme/Project 1" whose parent exists is made inside it. A name from another
+   * app (folders[]) stays whole: Granola's "Q1/Q2 planning" is one folder.
+   */
+  const folderFor = (name: string, nest = false) => {
+    const r = lookupFolder(s.folders(), name)
+    if ('found' in r) return r.found
+    if (!nest) return s.createFolder(name)
+    const parts = name.split('/').map(p => p.trim()).filter(Boolean)
+    const parent = parts.length > 1 ? lookupFolder(s.folders(), parts.slice(0, -1).join('/')) : undefined
+    return parent && 'found' in parent ? s.createFolder(parts.at(-1)!, undefined, parent.found.id)! : s.createFolder(name)
+  }
   const fileIn = (meetingId: string, names: string[]) => {
-    const existing = s.folders()
-    for (const name of names) s.addToFolder((existing.find(x => x.name.toLowerCase() === name.toLowerCase()) ?? s.createFolder(name)).id, meetingId)
+    for (const name of names) s.addToFolder(folderFor(name).id, meetingId)
     return names.length > 0
   }
   const save = (m: ReturnType<typeof check>, fillMissingTranscript = false) => {
@@ -129,7 +142,7 @@ export function meetingImporter(d: ImportDeps, folderOf: Ctx['folderOf'], log: C
       if (timed.length) s.addSegments(toSegments(meeting.id, timed, d.me()))
       // the other app's summary counts as edited, so new people never have it rewritten by itself
       s.setNotes(meeting.id, { mine: m.mine, enhanced: m.summary, edited: m.summary != null })
-      const f = m.folder ?? (m.newFolder ? s.folders().find((x) => x.name.toLowerCase() === m.newFolder!.toLowerCase()) ?? s.createFolder(m.newFolder) : undefined)
+      const f = m.folder ?? (m.newFolder ? folderFor(m.newFolder, true) : undefined)
       if (f) s.addToFolder(f.id, meeting.id)
       const filed = fileIn(meeting.id, m.folders)
       log(`create_meeting made ${meeting.id}: ${timed.length} lines${m.summary ? ', a summary' : ''}${f ? `, in ${f.id}` : ''}${filed ? `, in ${m.folders.length} folder(s)` : ''}`)

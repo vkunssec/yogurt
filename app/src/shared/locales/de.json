@@ -1256,5 +1256,17 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "Wähle in den {settings} für die Globustaste „Keine Aktion“.",
   "Keyboard settings": "Tastatureinstellungen",
   "Turn on Yogurt": "Yogurt aktivieren",
-  "If it’s missing, drag the icon into the list.": "Fehlt Yogurt, ziehe das Symbol in die Liste."
+  "If it’s missing, drag the icon into the list.": "Fehlt Yogurt, ziehe das Symbol in die Liste.",
+  "Couldn't move this folder.": "Dieser Ordner konnte nicht verschoben werden.",
+  "Folder path": "Ordnerpfad",
+  "Move to…": "Verschieben nach…",
+  "Move “{name}” to…": "„{name}“ verschieben nach…",
+  "New subfolder": "Neuer Unterordner",
+  "Subfolders": "Unterordner",
+  "Subfolders of “{name}”": "Unterordner von „{name}“",
+  "Top level": "Oberste Ebene",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Der Unterordner wird ebenfalls gelöscht. Alle Meetings bleiben in Meetings.",
+    "other": "Die {count} Unterordner werden ebenfalls gelöscht. Alle Meetings bleiben in Meetings."
+  }
 }

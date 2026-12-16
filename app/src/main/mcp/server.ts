@@ -3,10 +3,12 @@ import { isMine, micVoice } from '../../shared/micVoice'
 import { spokenLanguageName, type Spoken } from '../../shared/spoken'
 import type { ContextChip } from '../../shared/askContext'
 import { toMarkdownFile } from '../../shared/exportNotes'
+import { lookupFolder } from '../../shared/folderLookup'
+import { folderPathName, folderRows, treeParent } from '../../shared/folderTree'
 import type { LibrarySource, StartResult } from '../../shared/types'
 import type { CalEvent, CalendarStatus } from '../calendar'
 import type { Meeting, Person, Store } from '../store'
-import { Refusal, str, list, oneOf, day, type Args } from './args'
+import { AmbiguousFolder, Refusal, str, list, oneOf, day, type Args } from './args'
 import { changeTools, changeHandlers } from './changes'
 import { importTools, importHandlers } from './importMeeting'
 import { meetingLink } from '../meetingLink'
@@ -78,15 +80,15 @@ export type Tool = { name: string; description: string; inputSchema: object; ann
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 
 export const idArg = { type: 'string', description: 'The meeting id, from list_meetings or search' }
-export const folderArg = { type: 'string', description: 'A folder: its id or name, from list_folders' }
-const inFolder = { type: 'string', description: 'Only meetings in this folder: its id or name, from list_folders' }
+export const folderArg = { type: 'string', description: 'A folder: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)' }
+const inFolder = { type: 'string', description: "Only meetings in this folder and the folders inside it: its id, its path like Acme/Project 1, or its name when only one folder has it (list_folders)" }
 const person = { type: 'string', description: 'Only meetings with this person: their name or email, from list_people' }
 const readOnly = { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
 /** The reading tools, in this computer's words: a Mac records AAC in .m4a, Windows and Linux Ogg Opus (a backup can bring either) */
 const readTools = (platform: string): Tool[] => [
-  { name: 'list_folders', description: 'The folders the person files meetings in: id, name and how many meetings each holds. Pass a folder to list_meetings or search to read only its meetings.',
+  { name: 'list_folders', description: 'The folders the person files meetings in, as a tree in sidebar order: id, name, parent (the id of the folder it is inside, null at the top), path (like "Acme / Project 1": two folders can share a name under different parents) and how many meetings each holds directly. Pass a folder to list_meetings or search to read its meetings and those of the folders inside it.',
     inputSchema: { type: 'object', properties: {} } },
-  { name: 'list_meetings', description: 'Meetings recorded in Yogurt, newest first: id, link (yogurt://meeting/<id>: give it to the person to open the meeting in Yogurt), title, start and end (ISO times), people invited (attendees: name and email from the calendar), call app, and the folders it is in. Optional query finds meetings by words in their title, transcript or notes; optional folder keeps only that folder\'s meetings; optional person keeps only meetings with them.',
+  { name: 'list_meetings', description: 'Meetings recorded in Yogurt, newest first: id, link (yogurt://meeting/<id>: give it to the person to open the meeting in Yogurt), title, start and end (ISO times), people invited (attendees: name and email from the calendar), call app, and the folders it is in. Optional query finds meetings by words in their title, transcript or notes; optional folder keeps only that folder\'s meetings, and those of its subfolders; optional person keeps only meetings with them.',
     inputSchema: { type: 'object', properties: { query: { type: 'string' }, folder: inFolder, person, limit: { type: 'number', description: 'Most to return (default 20, at most 100)' }, before: { type: 'string', description: 'Only meetings that started before this ISO time, to page back' } } } },
   { name: 'get_meeting', description: "One meeting: its details, the link that opens it in Yogurt, its attendees with their emails, the calendar event it is linked to (calendar_event: title, start, end, calendar; null when none), the folder Yogurt suggests for it (suggested_folder, null when none), the notes the person typed (myNotes) and Yogurt's written summary (Markdown).",
     inputSchema: { type: 'object', properties: { id: idArg }, required: ['id'] } },
@@ -97,7 +99,7 @@ const readTools = (platform: string): Tool[] => [
   { name: 'search', description: 'Finds words across every meeting (titles, transcripts, notes): meeting id, the link that opens it in Yogurt, title, start and a snippet with the matched words in **bold**. Optional person keeps only meetings with them.',
     inputSchema: { type: 'object', properties: { query: { type: 'string' }, folder: inFolder, person, limit: { type: 'number', description: 'Most meetings to return (default 20, at most 100)' } }, required: ['query'] } },
   { name: 'ask', description: "Yogurt answers a question from the person's meetings itself, on this computer, with numbered sources ([1], [2]) naming the meeting (with the link that opens it in Yogurt) and the moment. Optional folder or meeting_ids limit what it reads. Slower than search (it writes an answer); use it for questions that need meetings read and put together.",
-    inputSchema: { type: 'object', properties: { question: { type: 'string' }, folder: { type: 'string', description: 'Only meetings in this folder' }, meeting_ids: { type: 'array', items: { type: 'string' }, description: 'Only these meetings (at most 40)' } }, required: ['question'] } },
+    inputSchema: { type: 'object', properties: { question: { type: 'string' }, folder: { type: 'string', description: 'Only meetings in this folder and the folders inside it (id, path like Acme/Project 1, or a name only one folder has)' }, meeting_ids: { type: 'array', items: { type: 'string' }, description: 'Only these meetings (at most 40)' } }, required: ['question'] } },
   { name: 'list_people', description: "The people in the person's meetings: name and email (null when the calendar gave none). Pass one as person to list_meetings or search.",
     inputSchema: { type: 'object', properties: { limit: { type: 'number', description: 'Most to return (default 200, at most 1000)' } } } },
   { name: 'upcoming_meetings', description: "What is on the person's calendar for the rest of today and tomorrow, soonest first: event_id, title, start, end, calendar, meeting_link (the call's address, null when none), attendees, and meeting_id when Yogurt already has notes for it.",
@@ -145,14 +147,15 @@ export function createMcp(d: McpDeps): Mcp {
     attendees: m.attendees.map((a) => ({ name: a.name, email: a.email ?? null })), app: m.app, recording: m.state === 'recording',
     ...(m.source === 'import' ? { imported: true } : {}),
     folders: d.store.foldersOf(m.id).map((f) => ({ id: f.id, name: f.name })) })
-  /** a folder by id or name (any case); an unknown one names the folders there are */
+  /** a folder by id, path (Acme/Project 1) or name (any case); an unknown or shared name says which folders there are */
   const folderOf = (v: unknown) => {
     const want = text(v)
     if (!want) return undefined
     const all = d.store.folders()
-    const f = all.find((x) => x.id === want) ?? all.find((x) => x.name.toLowerCase() === want.toLowerCase())
-    if (!f) throw new Refusal(`No folder ${JSON.stringify(want)}. The folders are: ${all.map((x) => x.name).join(', ') || 'none yet'}.`)
-    return f
+    const r = lookupFolder(all, want)
+    if ('found' in r) return r.found
+    if ('several' in r) throw new AmbiguousFolder(`${JSON.stringify(want)} is the name of ${r.several.length} folders: ${r.several.join('; ')}. Use the id, or the path like ${JSON.stringify(r.several[0].replace(/ \/ /g, '/'))}.`)
+    throw new Refusal(`No folder ${JSON.stringify(want)}. The folders are: ${all.map((x) => folderPathName(all, x.id)).join(', ') || 'none yet'}.`)
   }
   /** a person by email or full name (any case); an unknown one names a few people there are */
   const personOf = (v: unknown): Person | undefined => {
@@ -198,7 +201,8 @@ export function createMcp(d: McpDeps): Mcp {
 
   const tools: Record<string, (a: Args) => Promise<string>> = {
     async list_folders() {
-      return JSON.stringify(d.store.folders().map((f) => ({ id: f.id, name: f.name, meetings: f.count })), null, 2)
+      const all = d.store.folders()
+      return JSON.stringify(folderRows(all).map(({ folder: f }) => ({ id: f.id, name: f.name, parent: treeParent(all, f.id) ?? null, path: folderPathName(all, f.id), meetings: f.count })), null, 2)
     },
     async list_meetings(a) {
       const limit = limitOf(a.limit)
@@ -210,7 +214,7 @@ export function createMcp(d: McpDeps): Mcp {
       const found = q || p
         ? searchIn(q ?? '', limit, f?.id, p).map((h) => d.store.meeting(h.meetingId)).filter(earlier).slice(0, limit)
         : f
-          ? d.store.folderMeetingIds(f.id).map((mid) => d.store.meeting(mid)).filter(earlier).slice(0, limit)
+          ? d.store.folderMeetingIds(f.id, true).map((mid) => d.store.meeting(mid)).filter(earlier).slice(0, limit)
           : d.store.meetings({ before: Number.isNaN(before) ? undefined : before, limit })
       return JSON.stringify(found.map(summary), null, 2)
     },

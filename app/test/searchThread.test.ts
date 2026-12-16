@@ -51,3 +51,13 @@ it('builds a pattern only for people whose name or email can be in what was type
   // a query that is not all ASCII builds every pattern, as before: Unicode case folding still matches (ſ is s)
   expect(matchSearchPeople('with ſurname7 person7@EXAMPLE7.test', people.slice(0, 20)).matches.map(m => m.person.email)).toEqual(['person7@example7.test'])
 })
+
+it('an empty search on a folder previews its subfolders’ newest meetings too', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'y591-')); dirs.push(dir)
+  const s = openStore(join(dir, 'yogurt.db'))
+  const parent = s.createFolder('Acme'), child = s.createFolder('Roadmap', undefined, parent.id)!
+  const m = s.createMeeting({ title: 'Roadmap sync', startedAt: 1, endedAt: 2, eventId: null, app: null, state: 'done', attendees: [] })
+  s.addToFolder(child.id, m.id)
+  expect(paletteSearch(s, '', parent.id, [], {}).map(r => r.meetingId)).toEqual([m.id])
+  s.close()
+})

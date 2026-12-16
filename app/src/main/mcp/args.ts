@@ -5,6 +5,8 @@
 
 /** a plain answer for the other app's model, not a crash: handle() turns it into an error result */
 export class Refusal extends Error {}
+/** a folder name that two or more folders share: never a reason to make another one */
+export class AmbiguousFolder extends Refusal {}
 
 export type Args = Record<string, unknown>
 

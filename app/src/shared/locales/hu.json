@@ -1205,5 +1205,17 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "A {settings} állítsd a Földgömb gombot „Semmittevés” értékre.",
   "Keyboard settings": "billentyűzet beállításaiban",
   "Turn on Yogurt": "Kapcsold be a Yogurtot",
-  "If it’s missing, drag the icon into the list.": "Ha hiányzik, húzd az ikont a listába."
+  "If it’s missing, drag the icon into the list.": "Ha hiányzik, húzd az ikont a listába.",
+  "Couldn't move this folder.": "Nem sikerült áthelyezni ezt a mappát.",
+  "Folder path": "Mappa elérési útja",
+  "Move to…": "Mozgatás ide…",
+  "Move “{name}” to…": "„{name}” mozgatása ide…",
+  "New subfolder": "Új almappa",
+  "Subfolders": "Almappák",
+  "Subfolders of “{name}”": "„{name}” almappái",
+  "Top level": "Legfelső szint",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Az almappája is törlődik. Minden megbeszélés megmarad a Megbeszélések között.",
+    "other": "Mind a(z) {count} almappája is törlődik. Minden megbeszélés megmarad a Megbeszélések között."
+  }
 }

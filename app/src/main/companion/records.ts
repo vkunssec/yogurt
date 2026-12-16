@@ -17,7 +17,7 @@ import { AUDIO_SPEAKER } from '../../shared/audioUpload'
  * - segments [meeting id]: { meetingId, oneMic, segments: [{ startMs, endMs, speaker, text }] }: the whole transcript in
  *   order, hidden echo lines left out; speaker 'me' on the mic, the call's name for the other side, null for Them.
  *   oneMic: one microphone in a room (an uploaded file or a phone recording), so every speaker is null.
- * - folder [folder id]: { id, name, createdAt }
+ * - folder [folder id]: { id, name, createdAt, parentId }: parentId the folder it sits in, null at the top level
  * - folderMembers [folder id]: { folderId, meetingIds }: trashed meetings stay listed (a restore puts them back).
  * - people [email]: { email, displayName }: a name the person gave someone, null for none.
  * A thing that no longer exists comes as { entity, id, deleted: true }, a meeting deleted for good from the Trash too.
@@ -64,7 +64,7 @@ function record(store: Store, entity: Entity, id: string): object | undefined {
     }
     case 'folder': {
       const f = store.folder(id)
-      return f && { id: f.id, name: f.name, createdAt: f.createdAt }
+      return f && { id: f.id, name: f.name, createdAt: f.createdAt, parentId: f.parentId ?? null }
     }
     case 'folderMembers':
       if (!store.folder(id)) return undefined

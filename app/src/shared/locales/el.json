@@ -1256,5 +1256,17 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "Στις {settings}, επιλέξτε «Καμία ενέργεια» για το πλήκτρο υδρογείου.",
   "Keyboard settings": "ρυθμίσεις πληκτρολογίου",
   "Turn on Yogurt": "Ενεργοποιήστε το Yogurt",
-  "If it’s missing, drag the icon into the list.": "Αν λείπει, σύρετε το εικονίδιο στη λίστα."
+  "If it’s missing, drag the icon into the list.": "Αν λείπει, σύρετε το εικονίδιο στη λίστα.",
+  "Couldn't move this folder.": "Δεν ήταν δυνατή η μετακίνηση αυτού του φακέλου.",
+  "Folder path": "Διαδρομή φακέλου",
+  "Move to…": "Μετακίνηση σε…",
+  "Move “{name}” to…": "Μετακίνηση του «{name}» σε…",
+  "New subfolder": "Νέος υποφάκελος",
+  "Subfolders": "Υποφάκελοι",
+  "Subfolders of “{name}”": "Υποφάκελοι του «{name}»",
+  "Top level": "Ανώτατο επίπεδο",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Διαγράφεται και ο υποφάκελός του. Όλες οι συσκέψεις παραμένουν στις Συσκέψεις.",
+    "other": "Διαγράφονται και οι {count} υποφάκελοί του. Όλες οι συσκέψεις παραμένουν στις Συσκέψεις."
+  }
 }

@@ -479,14 +479,18 @@ export type YogurtApi = {
     suggestion(meetingId: string): Promise<Folder | null>
     dismissSuggestion(meetingId: string): Promise<void>
     list(): Promise<Folder[]>
-    /** All folder IDs in sidebar order. Rejects incomplete or stale lists. */
-    reorder(ids: string[]): Promise<boolean>
     /** the folders this meeting is in */
     of(meetingId: string): Promise<Folder[]>
-    /** undefined for a blank name */
-    create(name: string, appearance?: FolderAppearance): Promise<Folder | undefined>
+    /** undefined for a blank name or a parent that isn't there; parentId puts it inside that folder */
+    create(name: string, appearance?: FolderAppearance, parentId?: string): Promise<Folder | undefined>
+    /**
+     * Puts a folder inside parentId (null: the top level), just before beforeId among its new siblings (null: last).
+     * false when it would go into itself or a folder below it, or a folder is gone.
+     */
+    move(id: string, parentId: string | null, beforeId: string | null): Promise<boolean>
     appearance(id: string, appearance: FolderAppearance): Promise<boolean>
     rename(id: string, name: string): Promise<void>
+    /** its subfolders go with it; every meeting stays in Meetings */
     delete(id: string): Promise<void>
     meetingChoices(id: string): Promise<FolderMeetingChoice[]>
     addMany(id: string, meetingIds: string[]): Promise<boolean>

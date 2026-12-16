@@ -12,6 +12,8 @@ import { People } from '../src/renderer/src/components/People'
 
 const state = vi.hoisted(() => ({ all: [] as Folder[], mine: [] as Folder[] }))
 vi.mock('../src/renderer/src/folders', async original => ({ ...await original<typeof import('../src/renderer/src/folders')>(), useFolderRead: () => ({ folders: state.mine }), useFolders: (id?: string) => id ? state.mine : state.all, setMeetingsInFolder: vi.fn() }))
+// FolderPill is called as a plain function below, outside a render
+vi.mock('../src/renderer/src/folderPath', () => ({ useFolderPathName: (_id: string | undefined, name: string) => name }))
 vi.mock('../src/renderer/src/i18n', async original => ({ ...await original<typeof import('../src/renderer/src/i18n')>(), useLanguage: () => 'en' }))
 vi.mock('../src/renderer/src/motion', async original => ({ ...await original<typeof import('../src/renderer/src/motion')>(), useReducedMotion: () => false }))
 vi.mock('../src/renderer/src/components/TrashToast', () => ({ toasts: { add: vi.fn(), close: vi.fn() } }))

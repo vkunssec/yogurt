@@ -1674,7 +1674,7 @@ app.whenReady().then(() => {
     // the phone's question asked like one in Ask (it is kept there too), answered once it's written
     ask: async (question, scope) => {
       if (askUnavailable()) throw new Error('waits for the meeting')
-      const meetingIds = scope?.meetingIds ?? (scope?.folderId ? store.folderMeetingIds(scope.folderId) : undefined)
+      const meetingIds = scope?.meetingIds ?? (scope?.folderId ? store.folderMeetingIds(scope.folderId, true) : undefined)
       const { id, done } = conversations.ask(null, question, meetingIds ? { scope: meetingIds } : {})
       await done
       const turn = conversations.view(id)?.turns.at(-1)

@@ -1175,5 +1175,14 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "在{settings}中，將地球儀鍵設為「不執行任何動作」。",
   "Keyboard settings": "鍵盤設定",
   "Turn on Yogurt": "開啟 Yogurt",
-  "If it’s missing, drag the icon into the list.": "若列表中沒有 Yogurt，請將圖像拖入列表。"
+  "If it’s missing, drag the icon into the list.": "若列表中沒有 Yogurt，請將圖像拖入列表。",
+  "Couldn't move this folder.": "無法移動此資料夾。",
+  "Folder path": "資料夾路徑",
+  "Move to…": "移動到…",
+  "Move “{name}” to…": "將「{name}」移動到…",
+  "New subfolder": "新增子資料夾",
+  "Subfolders": "子資料夾",
+  "Subfolders of “{name}”": "「{name}」的子資料夾",
+  "Top level": "最上層",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": "其 {count} 個子資料夾也會一併刪除。所有會議都會保留在「會議」中。"
 }

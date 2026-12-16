@@ -89,4 +89,23 @@ describe('bringing meetings in from other notes apps', () => {
     expect(logs.some((l) => l.startsWith(`create_meeting made ${got.id}: 3 lines, a summary, in `))).toBe(true)
     expect(logs.join('\n')).not.toMatch(/Vendor|Raj|Ann|March|rollout/i)
   })
+  it('files it by path: an existing folder, or a new one inside a folder that exists', async () => {
+    const { mcp, store } = setup({ changes: true })
+    const acme = store.createFolder('Acme')
+    const got = await json(mcp, 'create_meeting', { ...granola, source_id: 'a', folder: 'Acme/Vendors', create_folder: true })
+    const vendors = store.folders().find((f) => f.name === 'Vendors')!
+    expect(vendors.parentId).toBe(acme.id)
+    expect(got.folder.id).toBe(vendors.id)
+    expect((await json(mcp, 'create_meeting', { ...granola, source_id: 'b', folder: 'acme / vendors' })).folder.id).toBe(vendors.id)
+    // no such parent: today's behavior, a top-level folder
+    await json(mcp, 'create_meeting', { ...granola, source_id: 'c', folder: 'Nope/Deep', create_folder: true })
+    expect(store.folders().find((f) => f.name === 'Nope/Deep')!.parentId).toBeUndefined()
+  })
+  it('never makes a folder for a name two folders share', async () => {
+    const { mcp, store } = setup({ changes: true })
+    const a = store.createFolder('Acme'), b = store.createFolder('Beta')
+    store.createFolder('Vendors', undefined, a.id); store.createFolder('Vendors', undefined, b.id)
+    expect(await call(mcp, 'create_meeting', { ...granola, folder: 'Vendors', create_folder: true })).toMatchObject({ isError: true, text: expect.stringContaining('Acme / Vendors') })
+    expect(store.folders()).toHaveLength(4)
+  })
 })

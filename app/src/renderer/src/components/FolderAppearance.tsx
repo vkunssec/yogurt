@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProp
 import { Folder, Star, Heart, Flag, Bookmark, BriefcaseBusiness, FolderPeople, Handshake, FolderChat, Video, CalendarDays, Clock, Target, Lightbulb, Rocket, Code, Palette, Megaphone, GraduationCap, BookOpen, FlaskConical, Coffee, House, Plane } from './Icons'
 import { FOLDER_ICONS, FOLDER_COLORS, type FolderAppearance, type FolderIconId, type FolderColor } from '../../../shared/folderAppearance'
 import { useOrderedFolders } from '../folders'
+import { useFolderPathName } from '../folderPath'
 import { language, t } from '../../../shared/i18n'
 
 const icons = { folder: Folder, star: Star, heart: Heart, flag: Flag, bookmark: Bookmark, briefcase: BriefcaseBusiness, users: FolderPeople,
@@ -15,8 +16,8 @@ export function FolderGlyph({ appearance, size = 16 }: { appearance: FolderAppea
 }
 
 /** The same filed-folder label in the meeting list and the note's picker button. */
-export function FolderPill({ folder, loading = false, ...button }: { folder: FolderAppearance & { name: string }; loading?: boolean } & ComponentProps<'button'>) {
-  const props = { className: 'meeting-folder-pill', 'data-folder-color': folder.color, title: folder.name }
+export function FolderPill({ folder, loading = false, ...button }: { folder: FolderAppearance & { id?: string; name: string }; loading?: boolean } & ComponentProps<'button'>) {
+  const props = { className: 'meeting-folder-pill', 'data-folder-color': folder.color, title: useFolderPathName(folder.id, folder.name) }
   const content = <><span className="meeting-folder-dot" aria-hidden="true" /><span className="meeting-folder-name">{loading ? <span className="loading-bar" style={{ width: 46 }} /> : folder.name}</span></>
   return button.onClick ? <button {...button} {...props} disabled={loading}>{content}</button> : <span {...props}>{content}</span>
 }

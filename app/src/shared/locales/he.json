@@ -1265,5 +1265,18 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "ב{settings}, יש לבחור ״ללא פעולה״ עבור מקש הגלובוס.",
   "Keyboard settings": "הגדרות המקלדת",
   "Turn on Yogurt": "הפעלת Yogurt",
-  "If it’s missing, drag the icon into the list.": "אם Yogurt חסר, יש לגרור את הסמל לרשימה."
+  "If it’s missing, drag the icon into the list.": "אם Yogurt חסר, יש לגרור את הסמל לרשימה.",
+  "Couldn't move this folder.": "לא ניתן להעביר את התיקייה הזו.",
+  "Folder path": "נתיב התיקייה",
+  "Move to…": "העברה אל…",
+  "Move “{name}” to…": "העברת “{name}” אל…",
+  "New subfolder": "תת-תיקייה חדשה",
+  "Subfolders": "תתי-תיקיות",
+  "Subfolders of “{name}”": "תתי-תיקיות של “{name}”",
+  "Top level": "רמה עליונה",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "גם תת-התיקייה שלה נמחקת. כל הפגישות נשארות בפגישות.",
+    "two": "גם שתי תתי-התיקיות שלה נמחקות. כל הפגישות נשארות בפגישות.",
+    "other": "גם {count} תתי-התיקיות שלה נמחקות. כל הפגישות נשארות בפגישות."
+  }
 }

@@ -8,6 +8,7 @@ import { parseSearchQuery, SEARCH_PAGE_SIZE } from '../../../shared/searchQuery'
 import { Search, X } from '../components/Icons'
 import { FolderGlyph, FolderSlots } from '../components/FolderAppearance'
 import { useOrderedFolders } from '../folders'
+import { folderPathName, folderRows } from '../../../shared/folderTree'
 import { meetingRowPeople, useMyName } from '../components/People'
 import { LibraryEmpty } from './Home'
 import { SearchFilter } from '../components/SearchFilter'
@@ -112,7 +113,7 @@ export function MeetingSearch({ state, change, position, folders, open }: {
         <SearchFilter label={t('Company')} multiple values={state.companies}
           choices={companies.map(c => ({ value: c.domain, label: c.domain }))} change={companies => set({ companies })} />
         <SearchFilter label={t('Folder')} multiple values={state.folders}
-          choices={(folders ?? []).map(f => ({ value: f.id, label: f.name, icon: <FolderGlyph size={14} appearance={f} /> }))}
+          choices={folderRows(folders ?? []).map(({ folder: f }) => ({ value: f.id, label: folderPathName(folders ?? [], f.id), icon: <FolderGlyph size={14} appearance={f} /> }))}
           change={folders => set({ folders })} />
         <SearchFilter label={t('Date')} values={period ? [period.value] : customDate.map(d => d.value)} choices={[...customDate, ...periods]}
           change={([value]) => { if (value !== 'range') { const d = periods.find(p => p.value === value); set({ date: d && { start: d.start, end: d.end } }) } }} />

@@ -1205,5 +1205,17 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "{settings} Dünya tuşu için “Hiçbir Şey Yapma”yı seçin.",
   "Keyboard settings": "Klavye ayarlarında",
   "Turn on Yogurt": "Yogurt’u açın",
-  "If it’s missing, drag the icon into the list.": "Listede yoksa simgeyi listeye sürükleyin."
+  "If it’s missing, drag the icon into the list.": "Listede yoksa simgeyi listeye sürükleyin.",
+  "Couldn't move this folder.": "Bu klasör taşınamadı.",
+  "Folder path": "Klasör yolu",
+  "Move to…": "Şuraya taşı…",
+  "Move “{name}” to…": "“{name}” öğesini şuraya taşı…",
+  "New subfolder": "Yeni alt klasör",
+  "Subfolders": "Alt klasörler",
+  "Subfolders of “{name}”": "“{name}” alt klasörleri",
+  "Top level": "En üst düzey",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Alt klasörü de silinir. Tüm toplantılar Toplantılar bölümünde kalır.",
+    "other": "{count} alt klasörü de silinir. Tüm toplantılar Toplantılar bölümünde kalır."
+  }
 }

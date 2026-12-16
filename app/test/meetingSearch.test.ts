@@ -55,6 +55,16 @@ describe('meeting search', () => {
     expect(search('standup nov 10').every(h => h.confident)).toBe(true)
   })
 
+  it('a folder filter covers its subfolders', () => {
+    const top = store.createFolder('Top'), sub = store.createFolder('Sub', undefined, top.id)!, out = store.createFolder('Out')
+    const a = make('Launch one', 1), b = make('Launch two', 2), c = make('Launch three', 3)
+    store.addToFolder(top.id, a.id); store.addToFolder(sub.id, b.id); store.addToFolder(out.id, c.id)
+    expect(ids('launch', top.id)).toEqual([b.id, a.id])
+    expect(ids('launch', sub.id)).toEqual([b.id])
+    const hits = search('launch', top.id)
+    expect(resultCards(store, top.id, hits).map(r => r.meetingId)).toEqual([b.id, a.id])
+  })
+
   it('finds a first name and combines words across fields and transcript lines', () => {
     const m = make('Planning', 10, ['Robin Sample'])
     const folder = store.createFolder('Launch')

@@ -1250,5 +1250,17 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "Vælg “Gør intet” for globustasten i {settings}.",
   "Keyboard settings": "tastaturindstillingerne",
   "Turn on Yogurt": "Slå Yogurt til",
-  "If it’s missing, drag the icon into the list.": "Hvis Yogurt mangler, så træk ikonet ind på listen."
+  "If it’s missing, drag the icon into the list.": "Hvis Yogurt mangler, så træk ikonet ind på listen.",
+  "Couldn't move this folder.": "Mappen kunne ikke flyttes.",
+  "Folder path": "Mappesti",
+  "Move to…": "Flyt til…",
+  "Move “{name}” to…": "Flyt “{name}” til…",
+  "New subfolder": "Ny undermappe",
+  "Subfolders": "Undermapper",
+  "Subfolders of “{name}”": "Undermapper i “{name}”",
+  "Top level": "Øverste niveau",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Dens undermappe slettes også. Alle møder bliver i Møder.",
+    "other": "Dens {count} undermapper slettes også. Alle møder bliver i Møder."
+  }
 }

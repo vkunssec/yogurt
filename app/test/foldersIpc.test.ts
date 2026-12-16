@@ -49,6 +49,23 @@ describe('folders IPC', () => {
     expect(store.folderMeetingIds(dest.id)).toHaveLength(200)
     expect(store.folderMeetingIds(other.id)).toEqual([ids[0]])
   })
+  it('creates inside an existing parent only, and moves with validated ids', () => {
+    const a = store.createFolder('A'), b = store.createFolder('B')
+    expect(call('folders:create', 'C', undefined, 'missing')).toBeUndefined()
+    expect(changed).not.toHaveBeenCalled()
+    const c = call('folders:create', 'C', undefined, a.id) as { id: string; parentId?: string }
+    expect(c.parentId).toBe(a.id)
+    expect(call('folders:move', c.id, b.id, null)).toBe(true)
+    expect(store.folder(c.id)?.parentId).toBe(b.id)
+    changed.mockClear()
+    for (const args of [['missing', null, null], [c.id, 'missing', null], [b.id, c.id, null], [b.id, b.id, null], [c.id, null, '../bad'], [c.id, undefined, null]]) {
+      expect(call('folders:move', ...args)).toBe(false)
+    }
+    expect(changed).not.toHaveBeenCalled()
+    expect(call('folders:move', c.id, null, a.id)).toBe(true)
+    expect(store.folder(c.id)?.parentId).toBeUndefined()
+    expect(changed).toHaveBeenCalledTimes(1)
+  })
   it('never returns a pending suggestion for a meeting in any folder', async () => {
     const suggested = store.createFolder('Customers'), other = store.createFolder('Planning')
     const m = store.createMeeting({ title: 'Kickoff', startedAt: 1, endedAt: 2, eventId: null, app: null, attendees: [], state: 'done' })
@@ -77,16 +94,6 @@ describe('folders IPC', () => {
       expect(await call('folders:suggestion', m.id)).toBeNull()
       expect(await call('folders:of', m.id)).toEqual([])
     }
-  })
-  it('accepts only a complete valid reorder and broadcasts it once', async () => {
-    const a = store.createFolder('Alpha'), b = store.createFolder('Beta')
-    for (const value of [null, 'bad', [a.id], [a.id, a.id], [b.id, 123], [b.id, 'missing']]) {
-      expect(await call('folders:reorder', value)).toBe(false)
-    }
-    expect(changed).not.toHaveBeenCalled()
-    expect(await call('folders:reorder', [b.id, a.id])).toBe(true)
-    expect(store.folders().map(f => f.id)).toEqual([b.id, a.id])
-    expect(changed).toHaveBeenCalledTimes(1)
   })
   it('creates, files, renames and deletes, telling the windows each time', async () => {
     const m = store.createMeeting({ title: 'Kickoff', startedAt: 1, endedAt: 2, eventId: null, app: null, attendees: [], state: 'done' })

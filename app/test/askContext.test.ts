@@ -164,6 +164,14 @@ it('backs up and imports new conversations, chips and drafts, and converts impor
   expect(to.library.conversations()).toHaveLength(2)
 })
 
+it('a folder chip covers the meetings of its subfolders too, each once', () => {
+  const { store: s, library: l } = fresh(), a = meeting(s, 'A'), b = meeting(s, 'B'), c = meeting(s, 'C')
+  const top = s.createFolder('Top'), sub = s.createFolder('Sub', undefined, top.id)!, deep = s.createFolder('Deep', undefined, sub.id)!
+  s.addToFolder(top.id, a.id); s.addToFolder(sub.id, b.id); s.addToFolder(deep.id, b.id); s.addToFolder(deep.id, c.id)
+  expect(l.scope([{ kind: 'folder', id: top.id }])?.sort()).toEqual([a.id, b.id, c.id].sort())
+  expect(l.scope([{ kind: 'folder', id: sub.id }])?.sort()).toEqual([b.id, c.id].sort())
+})
+
 it('unions live folder membership without duplicates or widening an empty/deleted selection to global', () => {
   const { store: s, library: l } = fresh(), a = meeting(s, 'A'), b = meeting(s, 'B'), f = s.createFolder('Project')
   s.addToFolder(f.id, a.id); s.addToFolder(f.id, b.id)

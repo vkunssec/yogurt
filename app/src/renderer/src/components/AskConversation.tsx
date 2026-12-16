@@ -22,7 +22,8 @@ import { NotesModelWait } from './NotesModelWait'
 import { ConversationActions } from './ConversationActions'
 import { ScrollFade } from './ScrollFade'
 import { rememberedScroll, useScrollMemory } from '../useScrollMemory'
-import { AnswerScope, AskContext, chipTitle, ContextIcon } from './AskContext'
+import { AnswerScope, AskContext, chipTitle, ContextIcon, parentPath } from './AskContext'
+import { WorkspaceFolders } from '../folders'
 import { useFollowLatest } from '../useFollowLatest'
 import { ActionTooltipPopup } from './ActionTooltipPopup'
 import { questionAnswerClipboard } from '../../../shared/exportNotes'
@@ -53,6 +54,7 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
     document.addEventListener('copy', copy)
     return () => document.removeEventListener('copy', copy)
   }, [enhanced])
+  const workspaceFolders = useContext(WorkspaceFolders)
   const deviceWait = useContext(AskRecordingWait) ?? (onMac() && !!chat?.waitsForMeeting)
   const recordingWait = deviceWait || !!chat?.waitsForTranscript
   const waitReason = chat?.waitsForTranscript ? t('Available when the transcript is ready.') : deviceWait ? t('Available after recording') : undefined
@@ -305,7 +307,7 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
   const targetRow = (c: ContextTarget, i: number) => <button type="button" role="option" tabIndex={-1} disabled={busy}
     aria-selected={selector ? inScope(c) : selected === i} data-active={selected === i || undefined} id={`${prefix}-context-${i}`} key={`${c.kind}:${c.id}`}
     onMouseDown={e => e.preventDefault()} onClick={() => toggle(c)}>
-    <ContextIcon target={c} /><span>{chipTitle(c)}</span>
+    <ContextIcon target={c} /><span>{c.kind === 'folder' && parentPath(c.id, workspaceFolders) ? <>{chipTitle(c)}<bdi className="ask-target-path"> · {parentPath(c.id, workspaceFolders)}</bdi></> : chipTitle(c)}</span>
     {inScope(c) ? <Check size={14} aria-hidden="true" /> : c.startedAt && <small>{dayLabel(c.startedAt)}</small>}
   </button>
   const results = <>

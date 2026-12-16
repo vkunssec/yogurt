@@ -1253,5 +1253,17 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "Välj ”Gör ingenting” för globtangenten i {settings}.",
   "Keyboard settings": "tangentbordsinställningarna",
   "Turn on Yogurt": "Slå på Yogurt",
-  "If it’s missing, drag the icon into the list.": "Om Yogurt saknas drar du ikonen till listan."
+  "If it’s missing, drag the icon into the list.": "Om Yogurt saknas drar du ikonen till listan.",
+  "Couldn't move this folder.": "Det gick inte att flytta mappen.",
+  "Folder path": "Mappsökväg",
+  "Move to…": "Flytta till…",
+  "Move “{name}” to…": "Flytta ”{name}” till…",
+  "New subfolder": "Ny undermapp",
+  "Subfolders": "Undermappar",
+  "Subfolders of “{name}”": "Undermappar i ”{name}”",
+  "Top level": "Översta nivån",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Dess undermapp raderas också. Alla möten finns kvar under Möten.",
+    "other": "Dess {count} undermappar raderas också. Alla möten finns kvar under Möten."
+  }
 }

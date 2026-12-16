@@ -1253,5 +1253,17 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "Kies in de {settings} ‘Doe niets’ voor de wereldboltoets.",
   "Keyboard settings": "toetsenbordinstellingen",
   "Turn on Yogurt": "Schakel Yogurt in",
-  "If it’s missing, drag the icon into the list.": "Ontbreekt Yogurt? Sleep het pictogram naar de lijst."
+  "If it’s missing, drag the icon into the list.": "Ontbreekt Yogurt? Sleep het pictogram naar de lijst.",
+  "Couldn't move this folder.": "Deze map kon niet worden verplaatst.",
+  "Folder path": "Mappad",
+  "Move to…": "Verplaats naar…",
+  "Move “{name}” to…": "‘{name}’ verplaatsen naar…",
+  "New subfolder": "Nieuwe submap",
+  "Subfolders": "Submappen",
+  "Subfolders of “{name}”": "Submappen van ‘{name}’",
+  "Top level": "Hoogste niveau",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "De submap wordt ook verwijderd. Alle meetings blijven in Meetings.",
+    "other": "De {count} submappen worden ook verwijderd. Alle meetings blijven in Meetings."
+  }
 }

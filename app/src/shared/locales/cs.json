@@ -1312,5 +1312,19 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "V {settings} vyberte pro klávesu glóbu „Nedělat nic“.",
   "Keyboard settings": "nastavení klávesnice",
   "Turn on Yogurt": "Zapněte Yogurt",
-  "If it’s missing, drag the icon into the list.": "Pokud v seznamu chybí, přetáhněte do něj ikonu."
+  "If it’s missing, drag the icon into the list.": "Pokud v seznamu chybí, přetáhněte do něj ikonu.",
+  "Couldn't move this folder.": "Tuto složku se nepodařilo přesunout.",
+  "Folder path": "Cesta ke složce",
+  "Move to…": "Přesunout do…",
+  "Move “{name}” to…": "Přesunout „{name}“ do…",
+  "New subfolder": "Nová podsložka",
+  "Subfolders": "Podsložky",
+  "Subfolders of “{name}”": "Podsložky složky „{name}“",
+  "Top level": "Nejvyšší úroveň",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "one": "Smaže se i její podsložka. Všechny schůzky zůstanou ve Schůzkách.",
+    "few": "Smažou se i její {count} podsložky. Všechny schůzky zůstanou ve Schůzkách.",
+    "many": "Smažou se i její {count} podsložky. Všechny schůzky zůstanou ve Schůzkách.",
+    "other": "Smaže se i jejích {count} podsložek. Všechny schůzky zůstanou ve Schůzkách."
+  }
 }

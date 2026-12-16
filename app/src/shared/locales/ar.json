@@ -1334,5 +1334,21 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "في {settings}، اضبط مفتاح الكرة الأرضية على «عدم القيام بأي شيء».",
   "Keyboard settings": "إعدادات لوحة المفاتيح",
   "Turn on Yogurt": "فعّل Yogurt",
-  "If it’s missing, drag the icon into the list.": "إذا لم يظهر، فاسحب الأيقونة إلى القائمة."
+  "If it’s missing, drag the icon into the list.": "إذا لم يظهر، فاسحب الأيقونة إلى القائمة.",
+  "Couldn't move this folder.": "تعذّر نقل هذا المجلد.",
+  "Folder path": "مسار المجلد",
+  "Move to…": "نقل إلى…",
+  "Move “{name}” to…": "نقل «{name}» إلى…",
+  "New subfolder": "مجلد فرعي جديد",
+  "Subfolders": "المجلدات الفرعية",
+  "Subfolders of “{name}”": "المجلدات الفرعية لـ«{name}»",
+  "Top level": "المستوى الأعلى",
+  "Its {count} subfolders are deleted too. Every meeting stays in Meetings.": {
+    "zero": "تُحذف مجلداتها الفرعية أيضًا. تبقى جميع الاجتماعات في الاجتماعات.",
+    "one": "يُحذف مجلدها الفرعي أيضًا. تبقى جميع الاجتماعات في الاجتماعات.",
+    "two": "يُحذف مجلداها الفرعيان أيضًا. تبقى جميع الاجتماعات في الاجتماعات.",
+    "few": "تُحذف مجلداتها الفرعية الـ{count} أيضًا. تبقى جميع الاجتماعات في الاجتماعات.",
+    "many": "تُحذف مجلداتها الفرعية الـ{count} أيضًا. تبقى جميع الاجتماعات في الاجتماعات.",
+    "other": "تُحذف مجلداتها الفرعية الـ{count} أيضًا. تبقى جميع الاجتماعات في الاجتماعات."
+  }
 }
