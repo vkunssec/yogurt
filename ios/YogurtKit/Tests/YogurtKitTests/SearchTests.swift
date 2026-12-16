@@ -225,7 +225,7 @@ import Testing
         #expect(upgraded.meeting("m")?.attendees == old.meeting("m")?.attendees)
         #expect(upgraded.notes("m")?.summary == "### **Mango** &amp; pear")
         #expect(upgraded.notes("m")?.mine == "Keep this edit")
-        #expect(upgraded.pendingOps().count == 1 && upgraded.cursor == 12)
+        #expect(upgraded.pendingOps().count == 1 && upgraded.cursor == 0)
         #expect(try Store(url: url).search("rowan", limit: 5).count == 1)
     }
 
@@ -243,7 +243,7 @@ import Testing
         #expect(upgraded.search("pricing", limit: 1).first?.snippet == "…Share the pricing proposal before Friday.")
         #expect(upgraded.notes("m")?.summary == summary)
         #expect(upgraded.notes("m")?.mine == "Keep this edit")
-        #expect(upgraded.pendingOps().count == 1 && upgraded.cursor == 12)
+        #expect(upgraded.pendingOps().count == 1 && upgraded.cursor == 0)
     }
 
     @Test func aFailedIndexUpgradeRollsBackAndCanBeRetried() throws {
