@@ -94,7 +94,8 @@ test('the same Undo toast clears docked controls across pages and stays reachabl
       const edge = selector ? document.querySelector(selector)?.getBoundingClientRect().top : innerHeight
       return edge === undefined ? null : [Math.round(innerWidth - rect.right), Math.round(edge - rect.bottom)]
     }, bar)).toEqual([24, bar ? 12 : 20])
-    await expectPosition()
+    // the Meetings list has its Ask field in the corner now, so the toast sits above it
+    await expectPosition('.ask-dock')
     const original = await toast.elementHandle()
     await page.getByTestId('nav-chat').click()
     await expect.poll(async () => {
@@ -120,11 +121,13 @@ test('the same Undo toast clears docked controls across pages and stays reachabl
     await expect(page.getByTestId('trash-page')).toBeVisible()
     await expectPosition()
     await page.evaluate(id => window.yogurt.nav.go(`/note/${id}`), ids[0])
-    await expect(page.getByTestId('chat-open')).toBeVisible()
+    const dock = page.getByTestId('ask-dock-input')
+    await expect(dock).toBeVisible()
     await expectPosition('.note-floating-ask')
     await toast.hover()
     await page.screenshot({ path: testInfo.outputPath('toast-closed.png') })
-    await page.getByTestId('chat-open').click()
+    await dock.fill('What was discussed?'); await dock.press('Enter')
+    await expect(page.getByTestId('chat-panel')).toBeVisible()
     await expectBesideAsk(toast)
     expect(await page.locator('.app-toast-viewport').evaluate(el => el.getAnimations().length)).toBe(0)
     await page.evaluate(() => document.documentElement.dir = 'rtl')
@@ -137,9 +140,9 @@ test('the same Undo toast clears docked controls across pages and stays reachabl
     await page.screenshot({ path: testInfo.outputPath('toast-beside-ask.png') })
     await page.getByTestId('chat-close').click()
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => !w.isDestroyed())!.setSize(820, 740))
-    await expect(page.getByTestId('chat-open')).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByTestId('ask-dock')).not.toHaveAttribute('data-open', /.*/)
     await expectPosition('.note-floating-ask')
-    await page.getByTestId('chat-open').click()
+    await dock.fill('What was discussed?'); await dock.press('Enter')
     await expect(page.getByTestId('chat-panel')).toHaveAttribute('aria-modal', 'true')
     await expectPosition('.chat-composer')
     await page.getByTestId('chat-panel').evaluate(el => Promise.allSettled([el, ...el.querySelectorAll('.chat-morph-surface,.chat-panel-contents')].flatMap(node => node.getAnimations()).map(a => a.finished)))

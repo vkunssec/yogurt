@@ -47,8 +47,12 @@ test('the note panel keeps focus in the box through a whole answer', async () =>
   try {
     const meeting = await app.evaluate(() => (globalThis as any).__fake__.bigMeeting(5)) as string
     await page.evaluate(id => window.yogurt.nav.go(`/note/${id}`), meeting)
-    await expect(page.getByTestId('chat-open')).toBeVisible()
+    const dock = page.getByTestId('ask-dock-input')
+    await expect(dock).toBeVisible()
     await page.keyboard.press('Meta+j')
+    await expect(dock).toBeFocused()
+    await dock.fill('Where do we start?'); await dock.press('Enter')
+    await expect(page.getByTestId('chat-turn')).toHaveAttribute('data-status', 'done', { timeout: 15_000 })
     await keepsFocus(page, 'chat')
   } finally { await app.close() }
 })
@@ -67,21 +71,22 @@ test('Back to latest floats 8px above the box in the panel and on the page', asy
   try {
     const meeting = await app.evaluate(() => (globalThis as any).__fake__.bigMeeting(5)) as string
     await page.evaluate(id => window.yogurt.nav.go(`/note/${id}`), meeting)
-    await expect(page.getByTestId('chat-open')).toBeVisible()
+    const dock = page.getByTestId('ask-dock-input')
+    await expect(dock).toBeVisible()
     await page.keyboard.press('Meta+j')
+    await dock.fill('Hello'); await dock.press('Enter')
     const input = page.getByTestId('chat-input')
-    await input.fill('Hello'); await input.press('Enter')
     await expect(page.getByTestId('chat-turn')).toHaveAttribute('data-status', 'done', { timeout: 15_000 })
     const view = await page.evaluate(async id => window.yogurt.conversations.get(await window.yogurt.conversations.current([{ kind: 'meeting', id }])), meeting)
-    await app.evaluate(({ ipcMain }, view) => {
-      ipcMain.removeHandler('conversations:get')
-      ipcMain.handle('conversations:get', () => ({ ...view, turns: Array.from({ length: 30 }, (_, i) => ({
+    await app.evaluate(({ ipcMain, BrowserWindow }, view) => {
+      const long = { ...view, turns: Array.from({ length: 30 }, (_, i) => ({
         id: i + 1, question: `Question ${i + 1}`, answer: 'A saved paragraph about the meeting. '.repeat(20), status: 'done', sources: [],
-      })) }))
+      })) }
+      ipcMain.removeHandler('conversations:get')
+      ipcMain.handle('conversations:get', () => long)
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.send('conversations:changed', long)
     }, view)
-    // let the close finish: ⌘J during the closing motion reverses it and keeps the old view
-    await input.press('Escape'); await expect(page.getByTestId('chat-panel')).toHaveCount(0)
-    await page.keyboard.press('Meta+j')
+    await expect(page.getByTestId('chat-turn')).toHaveCount(30)
     const gap = async (prefix: string) => {
       await page.locator('.ask-thread').evaluate(el => { el.scrollTop = 0; el.dispatchEvent(new Event('scroll')) })
       await expect(page.getByTestId('chat-latest')).toBeVisible()

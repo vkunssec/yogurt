@@ -875,10 +875,25 @@ input::selection, textarea::selection, .note-prose ::selection { background: var
 .note-footer> :not(.note-floating-ask,.sr-only) { pointer-events:auto;background:var(--bg); }
 .note-footer>.transcript-player-dock { background:transparent; }
 .note-footer>[data-testid=transcript-latest] { bottom:max(18px,anchor(--mic-pending top,0px) + 12px); }
-.note-floating-ask { anchor-name:--note-ask;position:fixed;inset-inline-end:24px;bottom:18px;z-index:60;pointer-events:auto; }
-.note-floating-ask:has(>.chat-trigger[aria-expanded=true]) { pointer-events:none; }
-.note-floating-ask>.chat-trigger { height:40px;padding-inline:12px; }
-.chat-trigger kbd { margin-inline-start:6px;font-family:inherit;font-size:11px;font-weight:400;color:var(--muted); }
+.note-floating-ask { --ask-dock-width:300px;position:fixed;inset-inline-end:24px;bottom:18px;z-index:60;display:flex;justify-content:flex-end;width:min(var(--ask-dock-width),calc(100vw - 48px));pointer-events:none; }
+.note-floating-ask>.ask-dock { position:static;pointer-events:auto; }
+.ask-dock { anchor-name:--note-ask;position:absolute;inset-inline-end:24px;bottom:18px;z-index:60;display:flex;flex-direction:column;align-items:flex-end;gap:8px; }
+.ask-dock[data-open] { pointer-events:none; }
+.ask-dock[data-open] .ask-dock-box { opacity:0; }
+.ask-dock .ask-dock-box { display:flex;align-items:center;width:40px;height:40px;border-radius:20px;border-color:var(--line);background:var(--float);box-shadow:var(--shadow);color:var(--ink);transition:width var(--dur-base) var(--ease-out); }
+.ask-dock-field { display:flex;flex:1;min-width:0; }
+.ask-dock .ask-dock-box textarea { flex:1;min-width:0;min-height:0;height:22px;max-height:22px;padding-inline:14px 0;font-size:13px;opacity:0;cursor:pointer; }
+.ask-dock-box textarea:focus-visible { outline:none; }
+.ask-dock-bubble { position:absolute;inset:0;margin:auto;pointer-events:none; }
+.ask-dock-scope { display:none;flex:none;width:32px;height:32px;margin-inline-end:4px;align-items:center;justify-content:center;border-radius:16px; }
+[data-testid=ask-dock-option] { display:flex;align-items:center;gap:8px; }
+.ask-dock-scope:hover { background:var(--control-hover); }
+.ask-dock-box:is(:hover,:focus-within,:has([aria-expanded=true])),.ask-dock[data-filled] .ask-dock-box { width:var(--ask-dock-width,360px);max-width:calc(100vw - 48px); }
+.ask-dock-box:is(:hover,:focus-within,:has([aria-expanded=true])) textarea,.ask-dock[data-filled] textarea { opacity:1;cursor:text; }
+.ask-dock-box:is(:hover,:focus-within,:has([aria-expanded=true])) .ask-dock-scope,.ask-dock[data-filled] .ask-dock-scope { display:flex; }
+.ask-dock-box:is(:hover,:focus-within,:has([aria-expanded=true])) .ask-dock-bubble,.ask-dock[data-filled] .ask-dock-bubble { display:none; }
+.ask-dock:not([data-filled]) .ask-dock-box:not(:hover,:focus-within,:has([aria-expanded=true])) .ask-tracer { display:none; }
+@media (prefers-reduced-motion:reduce) { .ask-dock-box { transition:none; } }
 .note-footer>[data-testid=note-stop-unsaved] { max-width:min(760px,calc(100% - 48px));margin-inline:auto; }
 /* A notice floats on the Ask row and takes no room from the note, so showing or closing it moves nothing. It sits in the
    middle until it would reach the Ask button, then moves aside, then wraps and grows upward. 244px is the Ask button's
@@ -918,7 +933,6 @@ input::selection, textarea::selection, .note-prose ::selection { background: var
 .chat-panel:not([aria-modal=true]) .chat-panel-viewport { z-index:1; }
 .chat-morph-surface { position:absolute;inset:var(--ask-top) auto auto var(--ask-left);width:calc(100% + 2px);height:calc(100% + 2px);border:1px solid var(--line);border-radius:inherit;background:var(--float);box-shadow:var(--shadow); }
 .chat-panel-contents { position:absolute;left:calc(-1px - var(--ask-left));top:calc(-1px - var(--ask-top));width:100cqw;height:100cqh;display:flex;flex-direction:column; }
-.chat-trigger[aria-expanded=true] { opacity:0; }
 [data-icon=Loader] { animation:icon-spin 1s linear infinite; }
 [data-icon] path { transform-box:fill-box;transform-origin:center; }
 @keyframes icon-spin { to { transform:rotate(360deg); } }
@@ -1262,7 +1276,7 @@ html:not(.widget) button:focus-visible, html:not(.widget) input:focus-visible { 
 .workspace-button { border-color:var(--line);background:var(--float);color:var(--ink);font-weight:500; }
 .ghost-btn:hover:not(:disabled),.ghost-btn:is(:where([aria-haspopup])[aria-expanded=true],[aria-pressed=true]):not(:disabled),.workspace-button:not(.primary):hover:not(:disabled) { color:var(--ink);background:var(--control-hover); }
 .ghost-btn:active:not(:disabled),.workspace-button:not(.primary):active:not(:disabled) { background:var(--control-pressed); }
-:is(.note-floating-ask>.chat-trigger,[data-testid=transcript-latest],[data-testid=transcript-follow],.note-latest) { height:40px;padding-inline:12px;border-radius:20px;border-color:var(--line);background:var(--float);box-shadow:var(--shadow);color:var(--ink);font-size:12px;line-height:18px;font-weight:500; }
+:is([data-testid=transcript-latest],[data-testid=transcript-follow],.note-latest) { height:40px;padding-inline:12px;border-radius:20px;border-color:var(--line);background:var(--float);box-shadow:var(--shadow);color:var(--ink);font-size:12px;line-height:18px;font-weight:500; }
 [data-testid=transcript-latest] { bottom:18px; }
 .text-action:disabled,.ghost-btn:disabled,.workspace-button:disabled { opacity:.45;cursor:default; }
 .text-action:focus-visible,.ghost-btn:focus-visible,.workspace-button:focus-visible { outline:2px solid var(--focus);outline-offset:2px; }
@@ -1344,7 +1358,7 @@ html:not(.widget) button:focus-visible, html:not(.widget) input:focus-visible { 
       .search-panel,.menu-entry,.ask-picker,.app-modal,.editor-toolbar,.transcript-player,
       .meeting-selection-bar,.app-toast,.finish-setup,.settings-jargon-suggest,.chat-morph-surface,
       .citation-mass,[role=tooltip]:not(.settings-tooltip),aside[data-testid=transcript-panel],.notes-download-menu,.settings-shortcut-popover,
-      .note-floating-ask>.chat-trigger,[data-testid=transcript-latest],[data-testid=transcript-follow],.note-latest,.note-notice
+      .ask-dock-box,[data-testid=transcript-latest],[data-testid=transcript-follow],.note-latest,.note-notice
     ) {
       background:var(--floating-fill);
       border-color:var(--floating-edge);
@@ -1361,8 +1375,8 @@ html:not(.widget) button:focus-visible, html:not(.widget) input:focus-visible { 
 }
 
 /* Resting glass must not override the controls' hover and pressed feedback. */
-:root.main-window :is(.note-floating-ask>.chat-trigger,[data-testid=transcript-latest],[data-testid=transcript-follow],.note-latest):hover:not(:disabled) { background:var(--control-hover); }
-:root.main-window :is(.note-floating-ask>.chat-trigger,[data-testid=transcript-latest],[data-testid=transcript-follow],.note-latest):active:not(:disabled) { background:var(--control-pressed); }
+:root.main-window :is([data-testid=transcript-latest],[data-testid=transcript-follow],.note-latest):hover:not(:disabled) { background:var(--control-hover); }
+:root.main-window :is([data-testid=transcript-latest],[data-testid=transcript-follow],.note-latest):active:not(:disabled) { background:var(--control-pressed); }
 
 /* Native and library focus returns can follow Escape or a click inside a different surface. */
 [data-quiet-focus]:focus-visible { outline-style:none !important; }
@@ -1444,4 +1458,4 @@ html.main-window, .main-window body, .main-window #root { overscroll-behavior-x:
 .main-window :is(.workspace-sidebar-body,.native-library,.note-page-scroll,[data-testid=transcript],.ask-page,.ask-thread,.chat-history,textarea,.settings-scroll,.settings-nav-list,.agenda-scroll,.agenda-inspector-scroll,.native-agenda) { overscroll-behavior-x:none; }
 
 /* Small floating surfaces use the original Player elevation. Panels retain --shadow. */
-:root.main-window :is(.transcript-player,.note-floating-ask>.chat-trigger,[data-testid=transcript-latest],[data-testid=transcript-follow],.note-latest,.note-notice,.app-toast,.meeting-selection-bar) { box-shadow:0 2px 8px #0000000D; }
+:root.main-window :is(.transcript-player,[data-testid=transcript-latest],[data-testid=transcript-follow],.note-latest,.note-notice,.app-toast,.meeting-selection-bar) { box-shadow:0 2px 8px #0000000D; }

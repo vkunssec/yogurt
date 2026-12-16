@@ -55,9 +55,8 @@ test('first run records as soon as speech and speakers are in; notes say they ar
     await page.getByRole('tab', { name: 'Summary', exact: true }).click()
     await expect(page.getByTestId('note-enhanced-model-download')).toContainText("Waiting for Yogurt AI to download")
     // a question waits too, and says why (never as if notes were being written)
-    await page.getByTestId('chat-open').click()
-    await page.getByTestId('chat-input').fill('What was decided?')
-    await page.getByTestId('chat-input').press('Enter')
+    await page.getByTestId('ask-dock-input').fill('What was decided?')
+    await page.getByTestId('ask-dock-input').press('Enter')
     await expect(page.getByTestId('chat-turn').last()).toContainText("Your question is waiting for Yogurt's AI to download.")
     await expect(page.getByTestId('chat-turn').last()).not.toContainText('Generating notes')
     // the notes model lands: the notes are written without anyone asking, and the question is answered

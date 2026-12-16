@@ -53,8 +53,11 @@ for (const locale of ['en', 'ar'] as const) for (const theme of ['light', 'dark'
         const fake = (globalThis as unknown as { __fake__: { bigMeeting(n: number): string; go(route: string): void } }).__fake__
         fake.go(`/note/${fake.bigMeeting(2)}`)
       })
-      await page.getByTestId('chat-open').click()
-      await expect(page.getByTestId('chat-panel')).toHaveAccessibleName(newConversation)
+      await page.getByTestId('ask-dock-input').fill('Hello')
+      await page.getByTestId('ask-dock-input').press('Enter')
+      await expect(page.getByTestId('chat-panel')).toBeVisible()
+      // the panel is named for the question it opened with (there is no empty "new chat" panel any more)
+      await expect(page.getByTestId('chat-panel')).toHaveAccessibleName('Hello')
       await expect(page.getByTestId('chat-close')).toHaveAccessibleName(locale === 'ar' ? 'إغلاق' : 'Close')
       await page.getByTestId('chat-menu').click()
       await expect(page.getByTestId('chat-new')).toHaveText(newConversation)

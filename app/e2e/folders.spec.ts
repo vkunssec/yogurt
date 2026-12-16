@@ -165,8 +165,8 @@ for (const theme of ['light', 'dark'] as const) test(`add existing meetings from
     await search.press('Escape')
     await expect(header).toBeFocused()
     await header.press(mod + '+j')
-    await expect(page.getByTestId('chat-page')).toBeVisible()
-    await expect(page.getByTestId('ask-scope')).toHaveText('Reviews')
+    // ⌘J asks in the folder itself: its corner field takes the keyboard.
+    await expect(page.getByTestId('ask-dock-input')).toBeFocused()
   } finally { await app.close() }
 })
 

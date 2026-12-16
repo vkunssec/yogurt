@@ -67,9 +67,8 @@ test('failed My notes saves retain exact text; export shows one error and Copy w
     })).toBe(true)
     await page.getByTestId('note-notes-tab').click()
     await expect(page.getByTestId('note-mine')).toHaveText(latest)
-    await page.getByTestId('chat-open').click()
-    await page.getByTestId('chat-input').fill('What was decided?')
-    await page.getByTestId('chat-input').press('Enter')
+    await page.getByTestId('ask-dock-input').fill('What was decided?')
+    await page.getByTestId('ask-dock-input').press('Enter')
     await expect(page.getByTestId('chat-panel')).toBeVisible()
     await page.getByTestId('chat-panel').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
     const chat = (await page.getByTestId('chat-panel').boundingBox())!

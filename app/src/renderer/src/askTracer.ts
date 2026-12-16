@@ -24,7 +24,9 @@ export function attachAskTracer(box: HTMLFormElement) {
     const { width, height } = box.getBoundingClientRect()
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`)
     const w = Math.max(0, width - 2), h = Math.max(0, height - 2)
-    const r = Math.min(11, w / 2, h / 2)
+    // The stroke follows the box's own corner, so a rounder field keeps its light on the edge.
+    const corner = parseFloat(window.getComputedStyle(box).borderTopLeftRadius)
+    const r = Math.min(corner > 0 ? corner - 1 : 11, w / 2, h / 2)
     const right = 1 + w, bottom = 1 + h, middle = 1 + w / 2
     const perimeter = 2 * (w + h - 4 * r) + 2 * Math.PI * r
     const start = Math.max(r, h / 3)

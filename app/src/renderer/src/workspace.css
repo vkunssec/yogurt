@@ -161,7 +161,7 @@ button.workspace-search:active,.workspace-folder-toggle:active { background:var(
 .full-snippet>span:first-child { color:var(--muted); }
 .meeting-search-page:has(.library-empty) { display:flex;flex-direction:column;flex:1;width:100%; }
 .search-page-controls { display:flex;justify-content:space-between;margin-top:12px;margin-inline:calc(-1 * var(--column-box-inset)); }
-.native-folder { height:100%;padding-top:52px;display:grid;grid-template-columns:minmax(0,1fr);min-height:0; }
+.native-folder { position:relative;height:100%;padding-top:52px;display:grid;grid-template-columns:minmax(0,1fr);min-height:0; }
 .native-folder .native-library>h1 input { font:inherit;letter-spacing:inherit; }
 .workspace-sidebar-footer { padding:9px var(--sidebar-inset) 0; }
 .workspace-content { position:relative;z-index:1;contain:layout;flex:1;min-width:0;height:100%;background:var(--reading-surface);container-type:inline-size; }
@@ -212,7 +212,7 @@ button.workspace-search:active,.workspace-folder-toggle:active { background:var(
 /* Keep the list and the note on the same reading line. Give the larger share
    of spare space to the far edge, away from the sidebar. */
 .workspace-page { grid-area:1 / 1 / -1 / 2;position:relative;min-height:0;min-width:0;container-type:inline-size; }
-.native-home { height:100%;padding-top:52px;display:flex;flex-direction:column; }
+.native-home { position:relative;height:100%;padding-top:52px;display:flex;flex-direction:column; }
 .native-home>.native-library { flex:1;min-height:0; }
 .home-note { position:relative;container-type:inline-size;height:calc(100% - 52px);top:52px; }
 .workspace-agenda[data-agenda-open=true] .note-footer>[data-testid=transcript-latest] { bottom:70px; }

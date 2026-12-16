@@ -7,7 +7,7 @@ import { Check, ICON_STROKE_WIDTH } from '../src/renderer/src/components/Icons'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { App } from '../src/renderer/src/App'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { createElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { useDialogFocus } from '../src/renderer/src/useDialogFocus'
 import { meetingLayout } from '../src/renderer/src/meetingLayout'
 import { useMeetingDateJump } from '../src/renderer/src/meetingDateJump'
@@ -1598,45 +1598,86 @@ it.each(['/chat', '/chat/saved'])('focuses Ask without a conversation lookup or 
   expect(go).not.toHaveBeenCalled()
 })
 
-it.each(['darwin', 'win32'])('toggles the meeting panel once per shortcut press on %s', os => {
+const dockApi = { conversations: { current: vi.fn(async () => 'c1'), ask: vi.fn(async () => 'saved') } }
+/** Types a question into the Ask field and sends it, which opens the panel over the field. */
+async function sendFromDock(render: () => ReactNode, form: unknown, text = 'What changed?') {
+  find(render(), 'AskDock').props.formRef.current = form
+  find(render(), 'AskDock').props.onText(text)
+  find(render(), 'AskDock').props.onSend()
+  for (let i = 0; i < 5; i++) await Promise.resolve()
+  return render()
+}
+
+it.each(['darwin', 'win32'])('focuses the Ask field, or the open panel composer, once per shortcut press on %s', os => {
   const listeners = new Map<string, (e: any) => void>()
   vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), addEventListener: (name: string, fn: (e: any) => void) => listeners.set(name, fn), removeEventListener() {},
     yogurt: { os, nav: { onAsk: () => () => {}, takeAsk: vi.fn().mockResolvedValue(false) } } })
-  const renderAsk = renderer(() => Ask({ id: 'm1', recording: false, anchor: null, onSource() {} }))
-  let tree = renderAsk()
-  const click = vi.fn(() => { find(tree, 'chat-open').props.onClick(); tree = renderAsk() })
-  let open: { dataset: { testid?: string } }[] = []
-  vi.stubGlobal('document', { querySelectorAll: () => open, getElementById: () => ({ click }) })
+  const field = { focus: vi.fn() }, composer = { focus: vi.fn() }
+  let panel: typeof composer | null = null, open: { dataset: { testid?: string } }[] = []
+  vi.stubGlobal('document', { querySelectorAll: () => open, querySelector: () => panel, getElementById: (id: string) => id === 'ask-question' ? field : null })
   const frames: (() => void)[] = []
   vi.stubGlobal('requestAnimationFrame', (fn: () => void) => frames.push(fn))
   vi.stubGlobal('cancelAnimationFrame', () => {})
   const dismissDialogs = vi.fn(() => { open = [] })
-  const renderWorkspace = renderer(() => Workspace({ route: '/note/m1', go() {}, search() {}, shortcuts() {}, dismissDialogs, collapsed: false, sidebarMotion: false, toggleSidebar() {}, children: null }))
-  renderWorkspace()
-  vi.mocked(useEffect).mock.lastCall![0]()
-  const press = (extra = {}) => listeners.get('keydown')!({ code: 'KeyJ', metaKey: os === 'darwin', ctrlKey: os !== 'darwin', preventDefault() {}, ...extra })
-  expect(find(tree, 'chat-open').props['aria-expanded']).toBe(false)
-  press()
-  expect(find(tree, 'chat-open').props['aria-expanded']).toBe(true)
-  press({ repeat: true }); press({ isComposing: true }); press({ defaultPrevented: true })
-  expect(click).toHaveBeenCalledTimes(1)
-  expect(find(tree, 'chat-open').props['aria-expanded']).toBe(true)
-  press()
-  expect(find(tree, 'chat-open').props['aria-expanded']).toBe(false)
-  press()
-  expect(find(tree, 'chat-open').props['aria-expanded']).toBe(true)
-  // a confirmation or form keeps ⌘J
-  open = [{ dataset: {} }]
-  press()
-  expect(click).toHaveBeenCalledTimes(3)
-  // Keyboard shortcuts closes, then Ask toggles (#175)
-  open = [{ dataset: { testid: 'shortcuts-dialog' } }]
-  press()
-  expect(dismissDialogs).toHaveBeenCalledTimes(1)
-  expect(click).toHaveBeenCalledTimes(3)
-  frames.shift()!()
-  expect(click).toHaveBeenCalledTimes(4)
-  expect(find(tree, 'chat-open').props['aria-expanded']).toBe(false)
+  for (const route of ['', '/folder/f', '/note/m1']) {
+    field.focus.mockClear()
+    const renderWorkspace = renderer(() => Workspace({ route, go() {}, search() {}, shortcuts() {}, dismissDialogs, collapsed: false, sidebarMotion: false, toggleSidebar() {}, children: null }))
+    renderWorkspace()
+    vi.mocked(useEffect).mock.lastCall![0]()
+    const press = (extra = {}) => listeners.get('keydown')!({ code: 'KeyJ', metaKey: os === 'darwin', ctrlKey: os !== 'darwin', preventDefault() {}, ...extra })
+    press()
+    expect(field.focus).toHaveBeenCalledTimes(1)
+    press({ repeat: true }); press({ isComposing: true }); press({ defaultPrevented: true })
+    expect(field.focus).toHaveBeenCalledTimes(1)
+    // with the panel open the composer inside it takes the key
+    panel = composer
+    press()
+    expect(composer.focus).toHaveBeenCalledTimes(1)
+    expect(field.focus).toHaveBeenCalledTimes(1)
+    panel = null; composer.focus.mockClear()
+    // a confirmation or form keeps ⌘J
+    open = [{ dataset: {} }]
+    press()
+    expect(field.focus).toHaveBeenCalledTimes(1)
+    // Keyboard shortcuts closes, then Ask takes the key (#175)
+    open = [{ dataset: { testid: 'shortcuts-dialog' } }]
+    press()
+    expect(dismissDialogs).toHaveBeenCalledTimes(1)
+    expect(field.focus).toHaveBeenCalledTimes(1)
+    frames.shift()!()
+    expect(field.focus).toHaveBeenCalledTimes(2)
+    dismissDialogs.mockClear()
+    listeners.clear()
+  }
+})
+
+it('scopes the Ask field to its screen and lets the person change it before sending', async () => {
+  const meeting = { kind: 'meeting', id: 'm1', title: 'Weekly' } as const
+  vi.stubGlobal('window', { yogurt: dockApi })
+  for (const [context, start] of [[null, []], [meeting, [meeting]], [{ kind: 'folder', id: 'f1', title: 'Sales' }, [{ kind: 'folder', id: 'f1', title: 'Sales' }]]] as const) {
+    dockApi.conversations.current.mockClear(); dockApi.conversations.ask.mockClear()
+    const render = renderer(() => Ask({ context, recording: false, anchor: null, onSource() {} }))
+    await sendFromDock(render, null)
+    expect(dockApi.conversations.current).toHaveBeenLastCalledWith(start, true)
+    expect(dockApi.conversations.ask).toHaveBeenLastCalledWith('c1', 'What changed?')
+  }
+  const render = renderer(() => Ask({ context: meeting, recording: false, anchor: null, onSource() {} }))
+  expect(find(render(), 'AskDock').props).toMatchObject({ scope: meeting, screen: meeting })
+  find(render(), 'AskDock').props.onScope(null)
+  dockApi.conversations.current.mockClear()
+  await sendFromDock(render, null)
+  expect(dockApi.conversations.current).toHaveBeenCalledWith([], true)
+})
+
+it('keeps the Ask field read-only while a recording makes Ask unavailable', async () => {
+  vi.stubGlobal('window', { yogurt: dockApi })
+  vi.mocked(useContext).mockReturnValue(true)
+  dockApi.conversations.current.mockClear()
+  const render = renderer(() => Ask({ context: null, recording: false, anchor: null, onSource() {} }))
+  await sendFromDock(render, null)
+  expect(find(render(), 'AskDock').props.waitReason).toBe('Available after recording')
+  expect(dockApi.conversations.current).not.toHaveBeenCalled()
+  vi.mocked(useContext).mockReset()
 })
 
 it.each([6, 999].flatMap(radius => [[false, false, radius], [true, false, radius], [false, true, radius], [true, true, radius]] as const))('clips the suggestions and composer with the moving surface (narrow %s, reduced motion %s, radius %s)', async (narrow, reduced, radius) => {
@@ -1652,24 +1693,23 @@ it.each([6, 999].flatMap(radius => [[false, false, radius], [true, false, radius
       return { playState: 'running', cancel() { this.playState = 'idle' }, finished, finish }
     }),
   })
-  const button = { ...node(from, { opacity: '1', borderRadius: `${radius}px` }), focus: vi.fn() }
+  const field = { focus: vi.fn(), blur: vi.fn() }
+  const button = { ...node(from, { opacity: '1', borderRadius: `${radius}px` }), querySelector: () => field }
   const shell = node(to, { left: '-1px', top: '-1px', width: `${to.width}px`, height: `${to.height}px`, borderRadius: '12px', opacity: '1' })
   const body = node(to, { opacity: '1' })
   const input = { focus: vi.fn() }
   const dialog = { ...node(to, { opacity: '1' }), style: { setProperty() {} }, show: vi.fn(), showModal: vi.fn(), close() {}, querySelector: () => input }
   const anchor = { getBoundingClientRect: () => to } as HTMLElement
   const viewport = { matches: narrow, addEventListener: vi.fn() }
-  vi.stubGlobal('window', { matchMedia: (query: string) => query.includes('max-width') ? viewport : { matches: reduced }, addEventListener() {}, removeEventListener() {} })
+  vi.stubGlobal('window', { matchMedia: (query: string) => query.includes('max-width') ? viewport : { matches: reduced }, addEventListener() {}, removeEventListener() {}, yogurt: dockApi })
   vi.stubGlobal('innerHeight', 800)
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} })
   vi.stubGlobal('getComputedStyle', (element: { computed: Record<string, string> }) => element.computed)
-  const render = renderer(() => Ask({ id: 'morph', recording: false, anchor, onSource() {} }))
+  const render = renderer(() => Ask({ context: { kind: 'meeting', id: 'morph', title: '' }, recording: false, anchor, onSource() {} }))
   let tree = render()
   for (const [effect] of vi.mocked(useEffect).mock.calls) effect()
-  find(tree, 'chat-open').props.ref.current = button
-  find(tree, 'chat-open').props.onClick()
-  tree = render()
+  tree = await sendFromDock(render, button)
   const panel = find(tree, 'chat-panel')
   panel.props.ref.current = dialog
   const surface = find(panel, 'chat-morph-surface')
@@ -1677,14 +1717,14 @@ it.each([6, 999].flatMap(radius => [[false, false, radius], [true, false, radius
   find(surface, 'chat-panel-contents').props.ref.current = body
   const conversation = find(surface, 'AskConversation')
   expect(surface.props['aria-hidden']).toBeUndefined()
-  expect(conversation.props).toMatchObject({ id: '', panel: true, pendingDraftKey: 'meeting/morph' })
+  expect(conversation.props).toMatchObject({ id: 'c1', panel: true })
   const dispose = vi.mocked(useLayoutEffect).mock.lastCall![0]() as () => void
   expect(input.focus).toHaveBeenCalledWith({ preventScroll: true })
   const view = renderer(() => AskConversation(conversation.props))()
   expect(find(view, 'chat-suggestions')).toBeDefined()
   expect(find(view, 'chat-box').type).toBe('form')
 
-  const toggle = () => find(tree, 'chat-open').props.onClick()
+  const toggle = () => find(tree, 'AskConversation').props.onClose()
   if (reduced) {
     expect(dialog.animate.mock.lastCall?.[0]).toEqual([{ opacity: 0 }, { opacity: 1 }])
     toggle()
@@ -1700,8 +1740,8 @@ it.each([6, 999].flatMap(radius => [[false, false, radius], [true, false, radius
     vi.mocked(useLayoutEffect).mock.lastCall![0]()
     await Promise.resolve()
     expect(narrow ? dialog.show : dialog.showModal).not.toHaveBeenCalled()
-    expect(find(render(), 'chat-open').props['aria-expanded']).toBe(false)
-    expect(button.focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(() => find(render(), 'chat-panel')).toThrow('Missing chat-panel')
+    expect(field.focus).toHaveBeenCalledWith({ preventScroll: true })
     return
   }
   const collapsed = { '--ask-left': `${from.left - to.left - 1}px`, '--ask-top': `${from.top - to.top - 1}px`, width: `${from.width}px`, height: `${from.height}px`, borderRadius: radius === 999 ? '15px' : '6px' }
@@ -1713,27 +1753,23 @@ it.each([6, 999].flatMap(radius => [[false, false, radius], [true, false, radius
   expect(body.animate.mock.calls.flatMap(([frames]) => frames).every(frame => Object.keys(frame).every(k => k === 'opacity'))).toBe(true)
   const first = shell.animate.mock.results.at(-2)!.value
 
-  // Reverse from the painted bounds. A late completion from the first opening cannot release the new clip.
+  // Close from the painted bounds, mid-opening. A second close while folding is ignored, and a late completion of the opening cannot release the clip.
   const midway = { left: '40px', top: '80px', width: narrow ? '100px' : '210px', height: '140px', borderRadius: radius === 999 ? '999px' : '8px' }
   Object.assign(shell.computed, midway)
   toggle()
   const resumed = { '--ask-left': midway.left, '--ask-top': midway.top, width: midway.width, height: midway.height, borderRadius: radius === 999 ? narrow ? '50px' : '70px' : '8px' }
   expect(shape()[0]).toEqual([resumed, collapsed])
   expect(shape()[1].duration).toBe(150)
+  const animations = shell.animate.mock.calls.length
   toggle()
-  expect(shape()[0]).toEqual([resumed, expanded])
+  expect(shell.animate).toHaveBeenCalledTimes(animations)
   first.finish()
   await Promise.resolve()
   expect(shell.style.overflow).toBe('clip')
+  // The field takes the caret back once the surface has landed on it.
   shell.animate.mock.results.at(-2)!.value.finish()
   await Promise.resolve()
-  expect(shell.style.overflow).toBe('')
-  for (const el of [shell, body, button]) {
-    for (const result of el.animate.mock.results) result.value.playState = 'finished'
-  }
-  toggle()
-  expect(shape()[0]).toEqual([expanded, collapsed])
-  expect(shell.style.overflow).toBe('clip')
+  expect(field.focus).toHaveBeenCalledWith({ preventScroll: true })
 })
 
 
@@ -2593,8 +2629,8 @@ it('keeps the same toast host after newly portaled Ask anchors and inside open A
     expect(body.lastElementChild).toBe(host)
     // A note arrives after the stack has already mounted on another page.
     body.lastElementChild = { className: 'note-floating-ask' }
-    renderer(() => Ask({ id: 'new-note', recording: false, anchor: null, onSource() {} }))()
-    vi.mocked(useLayoutEffect).mock.calls.find(([, deps]) => deps?.[1] === 'new-note')![0]()
+    renderer(() => Ask({ context: { kind: 'meeting', id: 'new-note', title: '' }, recording: false, anchor: null, onSource() {} }))()
+    vi.mocked(useLayoutEffect).mock.calls.find(([, deps]) => deps?.[1] === 'meeting:new-note')![0]()
     expect(body.lastElementChild).toBe(host)
     expect(body.append).toHaveBeenCalledTimes(2)
     setToastDialog(null)
@@ -2845,7 +2881,7 @@ it('retains a folder selection when its dialog closes and clears it after adding
   const folder = { id: 'f', name: 'Reviews', icon: 'folder', color: 'teal', count: 0, createdAt: 1 } as Folder
   vi.stubGlobal('window', { yogurt: {} })
   vi.stubGlobal('requestAnimationFrame', (callback: () => void) => { callback(); return 0 })
-  const draw = renderer(() => FolderPage({ folder, open() {}, onUploaded() {} }))
+  const draw = renderer(() => FolderPage({ folder, open() {}, onUploaded() {}, onSource() {} }))
   const button = { isConnected: true, focus: vi.fn() }
   const reopen = () => {
     const trigger = find(draw(), 'library-page-heading flex-wrap').props.children[1].props.children[1]
@@ -2867,7 +2903,7 @@ it('retains a rejected inline folder name, retries it, and lets Escape discard i
   const folder = { id: 'f', name: 'Original', icon: 'folder', color: 'teal', count: 0, createdAt: 1 } as Folder
   const rename = vi.fn().mockRejectedValueOnce(new Error('disk')).mockResolvedValue(undefined)
   vi.stubGlobal('window', { yogurt: { folders: { rename } } })
-  const page = renderer(() => FolderPage({ folder, open() {}, onUploaded() {} }))()
+  const page = renderer(() => FolderPage({ folder, open() {}, onUploaded() {}, onSource() {} }))()
   const title = find(page, 'FolderTitle')
   const draw = renderer(() => (title.type as (p: any) => ReactNode)(title.props))
   find(draw(), 'folder-title').props.children.props.onClick()
@@ -3584,7 +3620,7 @@ it('keeps import actions and feedback with their method without a settings picke
 })
 
 
-it.each([false, true].flatMap(rtl => [false, true].flatMap(narrow => [false, true].map(player => ({ rtl, narrow, player })))))('places Ask beside the player or above it when space is short ($rtl, $narrow, $player)', ({ rtl, narrow, player }) => {
+it.each([false, true].flatMap(rtl => [false, true].flatMap(narrow => [false, true].map(player => ({ rtl, narrow, player })))))('places Ask beside the player or above it when space is short ($rtl, $narrow, $player)', async ({ rtl, narrow, player }) => {
   const width = narrow ? 720 : 1280, height = narrow ? 520 : 900
   const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height })
   const properties = () => ({ values: {} as Record<string, string>, setProperty(k: string, v: string) { this.values[k] = v }, removeProperty(k: string) { delete this.values[k] } })
@@ -3593,17 +3629,14 @@ it.each([false, true].flatMap(rtl => [false, true].flatMap(narrow => [false, tru
   const footer = { querySelector: () => player ? dock : null, getBoundingClientRect: () => pane }
   const anchor = { parentElement: { querySelector: () => footer }, getBoundingClientRect: () => pane } as unknown as HTMLElement
   const dialog = { style: properties(), getBoundingClientRect: () => rect(rtl ? 24 : width - 444, 200, 420, 300), show() {}, showModal() {}, close() {}, querySelector: () => ({ focus() {} }) }
-  const trigger = { getBoundingClientRect: () => rect(width - 180, height - 58, 156, 40), focus() {} }
+  const field = { getBoundingClientRect: () => rect(width - 64, height - 58, 40, 40), querySelector: () => null }
   vi.stubGlobal('innerHeight', height)
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: narrow, addEventListener() {} }), addEventListener() {}, removeEventListener() {} })
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: narrow, addEventListener() {} }), addEventListener() {}, removeEventListener() {}, yogurt: dockApi })
   vi.stubGlobal('getComputedStyle', () => ({ direction: rtl ? 'rtl' : 'ltr' }))
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} })
-  const render = renderer(() => Ask({ id: 'placement', recording: false, anchor, onSource() {} }))
-  let tree = render()
-  find(tree, 'chat-open').props.ref.current = trigger
-  find(tree, 'chat-open').props.onClick()
-  tree = render()
+  const render = renderer(() => Ask({ context: { kind: 'meeting', id: 'placement', title: '' }, recording: false, anchor, onSource() {} }))
+  const tree = await sendFromDock(render, field)
   find(tree, 'chat-panel').props.ref.current = dialog
   const dispose = vi.mocked(useLayoutEffect).mock.lastCall![0]() as () => void
   const bottom = Number.parseFloat(dialog.style.values['--chat-bottom'])

@@ -4,6 +4,8 @@ import { Folder as FolderIcon, Plus } from '../components/Icons'
 import { LoadingContent } from '../components/LoadingContent'
 import { LibraryEmpty, MeetingListLoading } from './Home'
 import { useRef, useState } from 'react'
+import { Ask } from '../components/Chat'
+import type { LibrarySource } from '../../../shared/types'
 import { FolderGlyph } from '../components/FolderAppearance'
 import { FolderAppearanceDialog } from '../components/FolderDialogs'
 import type { Folder as FolderRow } from '../../../shared/types'
@@ -16,12 +18,13 @@ import { toasts } from '../components/TrashToast'
 import { StartRecording } from '../components/StartRecording'
 
 /** A folder's page: its name (click to rename) and its meetings, newest first, as on Meetings */
-export function Folder({ folder, open, onUploaded }: { folder: FolderRow; open: (id: string) => void; onUploaded: (id: string) => void }) {
+export function Folder({ folder, open, onUploaded, onSource }: { folder: FolderRow; open: (id: string) => void; onUploaded: (id: string) => void; onSource: (s: LibrarySource, match?: string) => void }) {
   const [appearance, setAppearance] = useState(false)
   const [picker, setPicker] = useState(false)
   const [chosen, setChosen] = useState(new Set<string>())
   const [creating, setCreating] = useState(false)
   const [emptyActions, setEmptyActions] = useState<HTMLDivElement | null>(null)
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
   const headerAdd = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLButtonElement | null>(null)
   const createPending = useRef(false)
@@ -41,7 +44,7 @@ export function Folder({ folder, open, onUploaded }: { folder: FolderRow; open: 
   }
   const past = usePastNotes(folder.id)
   const day = useDay()
-  return <div data-testid="folder-page" className="native-folder">
+  return <div data-testid="folder-page" className="native-folder" ref={setAnchor}>
     <StartRecording folderId={folder.id} onUploaded={onUploaded} emptyActions={emptyActions} />
     <div className="native-library" ref={past.setRoot} tabIndex={-1}>
       <div className="library-page-heading flex-wrap">
@@ -61,6 +64,7 @@ export function Folder({ folder, open, onUploaded }: { folder: FolderRow; open: 
         </div>
       </LibraryEmpty> : <PastNotes showFolders={false} cards={past.cards ?? []} day={day} more={past.more} sentinel={past.setSentinel} onOpen={open} />}</LoadingContent>
     </div>
+    <Ask context={{ kind: 'folder', id: folder.id, title: folder.name }} recording={false} anchor={anchor} onSource={onSource} />
   </div>
 }
 

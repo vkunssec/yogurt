@@ -4,7 +4,8 @@ import { LoadingContent } from '../components/LoadingContent'
 import { StartRecording } from '../components/StartRecording'
 import { Search, Check, Circle, FileText, Loader, Pause } from '../components/Icons'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import type { MeetingCard, MeetingCardsRequest, MeetingCursor } from '../../../shared/types'
+import type { LibrarySource, MeetingCard, MeetingCardsRequest, MeetingCursor } from '../../../shared/types'
+import { Ask } from '../components/Chat'
 import { useScrollMemory } from '../useScrollMemory'
 import { extendPage, loadAround, meetingCursor, reloadRange, type MeetingPage, type MeetingRange } from '../paging'
 import { burst } from '../burst'
@@ -32,13 +33,14 @@ const PAGE = 40
 const loadedRanges = new Map<string, MeetingRange>()
 
 /** The saved meetings list; the workspace owns the calendar beside it. */
-export function Home({ open, openSearch, openFolder, agendaJump, searching, onCalendarGone }: {
-  open: (id: string) => void; openSearch: () => void; openFolder?: (id: string) => void; agendaJump?: { at: number }; searching?: boolean; onCalendarGone?: () => void
+export function Home({ open, openSearch, openFolder, agendaJump, searching, onCalendarGone, onSource }: {
+  open: (id: string) => void; onSource: (s: LibrarySource, match?: string) => void; openSearch: () => void; openFolder?: (id: string) => void; agendaJump?: { at: number }; searching?: boolean; onCalendarGone?: () => void
 }) {
   const past = usePastNotes()
   const day = useDay()
   const [emptyActions, setEmptyActions] = useState<HTMLDivElement | null>(null)
   const [listReady, setListReady] = useState(false)
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
   const [railJump, setRailJump] = useState<{ at: number; id?: string; direct?: true; after: typeof agendaJump }>()
   // A new command supersedes the last rail jump.
   if (railJump && railJump.after !== agendaJump) setRailJump(undefined)
@@ -50,7 +52,7 @@ export function Home({ open, openSearch, openFolder, agendaJump, searching, onCa
   }, [agendaJump])
   const history = useMeetingWindow(past, day)
   useMeetingDateJump(railJump ?? agendaJump, history, listReady && !searching)
-  return <div data-testid="home" className="native-home">
+  return <div data-testid="home" className="native-home" ref={setAnchor}>
     <StartRecording testId="new-note" emptyActions={emptyActions} onGone={onCalendarGone} />
     <div className="native-library" ref={past.setRoot} tabIndex={-1}>
       {listReady && past.root && history.layout.slots.length > 0 && <MeetingDates root={past.root} layout={history.layout} day={day}
@@ -74,6 +76,7 @@ export function Home({ open, openSearch, openFolder, agendaJump, searching, onCa
           </LibraryEmpty>}
       </LoadingContent>
     </div>
+    <Ask context={null} recording={false} anchor={anchor} onSource={onSource} />
   </div>
 }
 

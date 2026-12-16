@@ -74,8 +74,7 @@ export function Workspace({ agendaJump, makeRoomForAgenda, calendarRevision, rou
         return
       }
       const target = askDestination(route)
-      if (target.kind === 'focus') document.getElementById('library-question')?.focus({ preventScroll: true })
-      else if (target.kind === 'panel') document.getElementById('meeting-ask')?.click()
+      if (target.kind === 'focus') ((target.id === 'ask-question' ? document.querySelector<HTMLElement>('#meeting-chat[open] #meeting-question') : null) ?? document.getElementById(target.id))?.focus({ preventScroll: true })
       else void window.yogurt.conversations.current(target.chips).then(id => go(`/chat/${id}`)).catch(error => {
         console.error('Opening Ask failed', error)
         toasts.add({ type: 'error', title: t("Yogurt couldn't make that change. Try again.") })

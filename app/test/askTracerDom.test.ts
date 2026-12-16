@@ -31,7 +31,7 @@ it.each([
   })
   vi.stubGlobal('document', doc)
   const appearance = Object.assign(new EventTarget(), { matches: light })
-  vi.stubGlobal('window', { matchMedia: (query: string) => query.includes('color-scheme') ? appearance : media })
+  vi.stubGlobal('window', { matchMedia: (query: string) => query.includes('color-scheme') ? appearance : media, getComputedStyle: () => ({ borderTopLeftRadius: '12px' }) })
   vi.stubGlobal('ResizeObserver', class {
     constructor(callback: () => void) { resize = callback }
     observe() {}
@@ -117,7 +117,7 @@ it('plays once per Ask panel opening, stays quiet for 60 seconds unfocused, and 
   const field = { value: '', readOnly: false }
   vi.stubGlobal('document', Object.assign(new EventTarget(), { activeElement: field, hidden: false,
     createElementNS: () => { const element = { namespaceURI: '', style: {}, setAttribute() {}, append() {}, remove() {}, animate: vi.fn(() => ({ cancel() {} })) }; nodes.push(element); return element } }))
-  vi.stubGlobal('window', { matchMedia: () => Object.assign(new EventTarget(), { matches: false }) })
+  vi.stubGlobal('window', { matchMedia: () => Object.assign(new EventTarget(), { matches: false }), getComputedStyle: () => ({ borderTopLeftRadius: '12px' }) })
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   const open = () => {
     nodes.length = 0
@@ -144,4 +144,17 @@ it('plays once per Ask panel opening, stays quiet for 60 seconds unfocused, and 
   expect(nodes[0].animate).toHaveBeenCalledOnce()
   moving.tracer.dispose()
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('follows the corner of a rounder box', () => {
+  const paths: string[] = []
+  const field = { value: '', readOnly: false }
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { activeElement: field, hidden: false,
+    createElementNS: () => ({ style: {}, setAttribute(key: string, value: string) { if (key === 'd') paths.push(value) }, append() {}, remove() {}, animate: () => ({ cancel() {} }) }) }))
+  vi.stubGlobal('window', { matchMedia: () => Object.assign(new EventTarget(), { matches: false }), getComputedStyle: () => ({ borderTopLeftRadius: '20px' }) })
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  const box = Object.assign(new EventTarget(), { querySelector: () => field, append() {}, matches: () => false,
+    contains: () => false, getBoundingClientRect: () => ({ width: 360, height: 40 }) })
+  attachAskTracer(box as unknown as HTMLFormElement).dispose()
+  expect(paths[0]).toContain('A 19 19 0 0 1 20 1')
 })

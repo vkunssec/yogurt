@@ -14,11 +14,10 @@ export function chipScope(chips: ContextChip[], meeting: (id: string) => boolean
   if (!chips.length) return undefined
   return [...new Set(chips.flatMap(c => c.kind === 'meeting' ? meeting(c.id) ? [c.id] : [] : folder(c.id).filter(meeting)))]
 }
-type AskDestination = { kind: 'focus' } | { kind: 'panel' } | { kind: 'conversation'; chips: ContextChip[] }
+type AskDestination = { kind: 'focus'; id: string } | { kind: 'conversation'; chips: ContextChip[] }
 export function askDestination(route: string): AskDestination {
-  if (route === '/chat' || route.startsWith('/chat/')) return { kind: 'focus' }
-  if (route.startsWith('/note/')) return { kind: 'panel' }
-  if (route.startsWith('/folder/')) return { kind: 'conversation', chips: [{ kind: 'folder', id: route.slice(8) }] }
+  if (route === '/chat' || route.startsWith('/chat/')) return { kind: 'focus', id: 'library-question' }
+  if (route === '' || route.startsWith('/note/') || route.startsWith('/folder/')) return { kind: 'focus', id: 'ask-question' }
   return { kind: 'conversation', chips: [] }
 }
 

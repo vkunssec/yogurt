@@ -44,9 +44,8 @@ test('a fast model is barely held back: the whole answer is there within a momen
   try {
     const id = await fake<string>(app, 'bigMeeting', 30)
     await fake(app, 'go', `/note/${id}`)
-    await page.getByTestId('chat-open').click()
-    await page.getByTestId('chat-input').fill('When does the site go live?')
-    await page.getByTestId('chat-input').press('Enter')
+    await page.getByTestId('ask-dock-input').fill('When does the site go live?')
+    await page.getByTestId('ask-dock-input').press('Enter')
     const settled = await answerWhenSettled(page)
     expect(settled.status).toBe('done')
     // Ask eases the last words in rather than dropping them all at once (about 1.5 s here), but never for long
@@ -60,9 +59,8 @@ test('while an answer is written it only ever shows the start of the answer; a s
   try {
     const id = await fake<string>(app, 'bigMeeting', 30)
     await fake(app, 'go', `/note/${id}`)
-    await page.getByTestId('chat-open').click()
-    await page.getByTestId('chat-input').fill('When does the site go live?')
-    await page.getByTestId('chat-input').press('Enter')
+    await page.getByTestId('ask-dock-input').fill('When does the site go live?')
+    await page.getByTestId('ask-dock-input').press('Enter')
     const answer = page.getByTestId('chat-answer')
     await expect(answer).toHaveClass(/stream-caret/, { timeout: 10_000 })
     // the pulsing dot after the last word
@@ -76,11 +74,12 @@ test('while an answer is written it only ever shows the start of the answer; a s
     const settled = await answerWhenSettled(page)
     expect(settled.status).toBe('stopped')
     // what was saved is what was on screen when it stopped
+    const cid = await page.evaluate(id => window.yogurt.conversations.current([{ kind: 'meeting', id }]), id)
     await page.reload()
-    await page.getByTestId('chat-open').click()
-    await expect(page.getByTestId('chat-turn')).toHaveAttribute('data-status', 'stopped')
+    await page.evaluate(cid => window.yogurt.nav.go(`/chat/${cid}`), cid)
+    await expect(page.getByTestId('chat-page-turn')).toHaveAttribute('data-status', 'stopped')
     // the answer is drawn right after the turn says stopped: wait for it rather than reading the frame between the two
-    await expect.poll(async () => tidy(await page.getByTestId('chat-answer').innerText())).toBe(tidy(settled.text))
+    await expect.poll(async () => tidy(await page.getByTestId('chat-page-answer').innerText())).toBe(tidy(settled.text))
   } finally { await app.close() }
 })
 
@@ -90,9 +89,8 @@ test('with reduced motion an answer shows each piece as it arrives, with no dot 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const id = await fake<string>(app, 'bigMeeting', 30)
     await fake(app, 'go', `/note/${id}`)
-    await page.getByTestId('chat-open').click()
-    await page.getByTestId('chat-input').fill('When does the site go live?')
-    await page.getByTestId('chat-input').press('Enter')
+    await page.getByTestId('ask-dock-input').fill('When does the site go live?')
+    await page.getByTestId('ask-dock-input').press('Enter')
     const answer = page.getByTestId('chat-answer')
     await expect(answer).toHaveClass(/stream-caret/, { timeout: 10_000 })
     expect(await caret(answer)).toEqual({ content: '"●"', animation: 'none' })

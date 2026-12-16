@@ -1,48 +1,61 @@
 import { InlineError } from './InlineError'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { LibrarySource } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
-import { keys, onMac } from '../keys'
-import { AskBubble } from './Icons'
+import { AskRecordingWait } from '../askAvailability'
 import { setToastDialog } from './TrashToast'
 import { AskConversation } from './AskConversation'
+import { AskDock } from './AskDock'
+import type { ContextTarget } from '../../../shared/askContext'
 import { motion as timing } from '../motion'
 import { rememberScrollPositions } from '../useScrollMemory'
 
 /** The existing panel shell; its conversation and composer are shared with the Ask page. */
-export function Ask({ id, recording, anchor, onSource }: { id: string; recording: boolean; anchor: HTMLElement | null; onSource: (s: LibrarySource, match?: string) => void }) {
+export function Ask({ context, recording, anchor, onSource }: { context: ContextTarget | null; recording: boolean; anchor: HTMLElement | null; onSource: (s: LibrarySource, match?: string) => void }) {
   const [open, setOpen] = useState(false)
   const [conversationId, setConversationId] = useState<string>()
   const [conversationVersion, setConversationVersion] = useState(0)
-  const [error, setError] = useState(false)
-  const [attempt, setAttempt] = useState(0)
+  const [fieldText, setFieldText] = useState('')
+  const [fieldScope, setFieldScope] = useState(context)
+  const [sending, setSending] = useState(false)
+  const [sendError, setSendError] = useState(false)
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 999px)').matches)
-  const trigger = useRef<HTMLButtonElement>(null)
+  const key = context ? `${context.kind}:${context.id}` : 'all'
+  const waitReason = useContext(AskRecordingWait) ? t('Available after recording') : undefined
+  const fieldForm = useRef<HTMLFormElement>(null)
   const panel = useRef<HTMLDialogElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const contents = useRef<HTMLDivElement>(null)
   const animations = useRef<Animation[]>([])
   const animateOpen = useRef(false)
   const closing = useRef(false)
-  useEffect(() => { setOpen(false); setConversationId(undefined); setError(false); closing.current = false }, [id])
-  useLayoutEffect(() => { if (!open) setToastDialog(null) }, [open, id])
+  // A mouse close puts the field back to its bubble; a keyboard close keeps the caret in it.
+  const pointerClose = useRef(false)
+  useEffect(() => { setOpen(false); setConversationId(undefined); closing.current = false; setFieldText(''); setFieldScope(context); setSendError(false) }, [key])
+  useLayoutEffect(() => { if (!open) setToastDialog(null) }, [open, key])
   useEffect(() => {
     const media = window.matchMedia('(max-width: 999px)')
     const change = () => setNarrow(media.matches)
     media.addEventListener('change', change)
     return () => media.removeEventListener('change', change)
   }, [])
-  useEffect(() => {
-    if (!open || conversationId) return
-    let active = true
-    setError(false)
-    void window.yogurt.conversations.current([{ kind: 'meeting', id }]).then(cid => { if (active) setConversationId(cid) }).catch(() => { if (active) setError(true) })
-    return () => { active = false }
-  }, [open, id, conversationId, attempt])
+  // Asking about one meeting reads it in ahead while the person types, as the old panel did on opening.
+  const warm = () => { if (fieldScope?.kind === 'meeting' && !waitReason) void window.yogurt.conversations.current([fieldScope]).then(window.yogurt.conversations.warm).catch(() => {}) }
+  const sendFromField = async () => {
+    const text = fieldText.trim()
+    if (!text || sending || waitReason) return
+    setSending(true); setSendError(false)
+    try {
+      const cid = await window.yogurt.conversations.current(fieldScope ? [fieldScope] : [], true)
+      if (!await window.yogurt.conversations.ask(cid, text)) throw new Error('Question was not saved')
+      setConversationId(cid); animateOpen.current = true; setOpen(true)
+    } catch { setSendError(true) }
+    finally { setSending(false) }
+  }
   // Ask grows out of its button and folds back into it. The surface clips its own full-size conversation as its border moves.
   const morph = (expand: boolean, animate = true) => {
-    const shell = surface.current, body = contents.current, dialog = panel.current, button = trigger.current
+    const shell = surface.current, body = contents.current, dialog = panel.current, button = fieldForm.current
     if (!shell || !body || !dialog || !button) return
     setToastDialog(dialog, expand && !narrow, animate)
     const running = animations.current.some(animation => animation.playState === 'running')
@@ -95,7 +108,7 @@ export function Ask({ id, recording, anchor, onSource }: { id: string; recording
     const position = () => {
       const bounds = anchor.getBoundingClientRect()
       const dock = footer?.querySelector<HTMLElement>('.transcript-player-dock')
-      let bottom = innerHeight - (trigger.current?.getBoundingClientRect().bottom ?? innerHeight - 18)
+      let bottom = innerHeight - (fieldForm.current?.getBoundingClientRect().bottom ?? innerHeight - 18)
       if (dock) {
         const player = dock.getBoundingClientRect(), pane = footer!.getBoundingClientRect(), chat = dialog.getBoundingClientRect()
         const space = (getComputedStyle(dialog).direction === 'rtl' ? pane.right - chat.right : chat.left - pane.left) - 12
@@ -109,6 +122,8 @@ export function Ask({ id, recording, anchor, onSource }: { id: string; recording
         }
       }
       dialog.style.setProperty('--chat-bottom', `${bottom}px`)
+      // Meetings and folders sit beside the agenda: line the panel up with the page's edge, not the window's. A note fills the window.
+      if (context?.kind !== 'meeting') dialog.style.insetInlineEnd = `${(getComputedStyle(dialog).direction === 'rtl' ? bounds.left : innerWidth - bounds.right) + 24}px`
       // Reminders and download notices must not push Ask over the recording controls.
       dialog.style.setProperty('--chat-height', `${Math.max(0, innerHeight - bottom - bounds.top - 12)}px`)
     }
@@ -139,7 +154,11 @@ export function Ask({ id, recording, anchor, onSource }: { id: string; recording
       closing.current = false
       setToastDialog(null)
       panel.current?.close(); setOpen(false)
-      trigger.current?.focus({ preventScroll: true })
+      setConversationId(undefined); setFieldText(''); setFieldScope(context)
+      const field = fieldForm.current?.querySelector('textarea')
+      // Closing a <dialog> hands focus back to the field by itself, so a mouse close takes it away again.
+      if (pointerClose.current) field?.blur()
+      else field?.focus({ preventScroll: true })
     }
     if (exit) void exit.finished.then(done, () => {})
     else done()
@@ -147,15 +166,14 @@ export function Ask({ id, recording, anchor, onSource }: { id: string; recording
 
   const conversation = open && <dialog id="meeting-chat" ref={panel} data-testid="chat-panel" className="chat-panel no-drag"
     aria-labelledby="meeting-chat-title" aria-modal={narrow || undefined}
+    onPointerDown={() => { pointerClose.current = true }}
+    onKeyDownCapture={() => { pointerClose.current = false }}
     onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented && !panel.current?.querySelector('.citation-card:not([data-ending-style])') && !(event.target as HTMLElement).closest('[role="alertdialog"], [role="dialog"], [role="menu"]')) { event.preventDefault(); event.stopPropagation(); close() } }}
     onCancel={event => { event.preventDefault(); close() }}>
     <div className="chat-panel-viewport">
       <div ref={surface} className="chat-morph-surface">
         <div ref={contents} className="chat-panel-contents">
-          {error && <InlineError testId="chat-open-error"><span>{t("Couldn't load this conversation.")}</span>
-            <button className="workspace-button" onClick={() => setAttempt(n => n + 1)}>{t('Try again')}</button>
-          </InlineError>}
-          <AskConversation key={`${id}/${conversationVersion}`} id={conversationId ?? ''} pendingDraftKey={`meeting/${id}`} loadError={error} panel recording={recording} onSelect={next => { setConversationId(next); setConversationVersion(version => version + 1) }} onClose={() => close()}
+          <AskConversation key={`${key}/${conversationVersion}`} id={conversationId ?? ''} panel recording={recording} onSelect={next => { setConversationId(next); setConversationVersion(version => version + 1) }} onClose={() => close()}
             onExpand={conversationId ? () => { rememberScrollPositions(); close(false); window.yogurt.nav.go(`/chat/${conversationId}`) } : undefined}
             onDeleted={() => { close(false); setConversationId(undefined); window.yogurt.nav.go('/chat') }}
             onSource={(source, match) => { close(false); onSource(source, match) }} />
@@ -164,14 +182,12 @@ export function Ask({ id, recording, anchor, onSource }: { id: string; recording
     </div>
   </dialog>
   return <>
-    <button id="meeting-ask" ref={trigger} data-testid="chat-open" className="workspace-button chat-trigger" type="button" aria-expanded={open} aria-controls="meeting-chat"
-      title={onMac() ? t('Ask Yogurt (⌘J)') : `${t('Ask Yogurt')} (${keys('⌘J')})`} onClick={() => {
-        if (open && !closing.current) { close(); return }
-        // Programmatic and pointer opens share the same anchored motion.
-        if (closing.current) { closing.current = false; morph(true) }
-        animateOpen.current = true; setError(false); setOpen(true)
-        panel.current?.querySelector('textarea')?.focus({ preventScroll: true })
-      }}><AskBubble className="flex-none" size={16} aria-hidden="true" /><span>{t('Ask Yogurt')}</span><kbd aria-hidden="true">{keys('⌘J')}</kbd></button>
+    <div className="ask-dock" data-testid="ask-dock" data-open={open || undefined} data-filled={!!fieldText || undefined}>
+      {sendError && <InlineError testId="ask-dock-error"><span>{t("Couldn't load this conversation.")}</span>
+        <button className="workspace-button" onClick={() => void sendFromField()}>{t('Try again')}</button>
+      </InlineError>}
+      <AskDock formRef={fieldForm} text={fieldText} onText={setFieldText} scope={fieldScope} onScope={setFieldScope} screen={context} busy={sending} waitReason={waitReason} onWarm={warm} onSend={() => void sendFromField()} />
+    </div>
     {anchor && createPortal(conversation, anchor)}
   </>
 }

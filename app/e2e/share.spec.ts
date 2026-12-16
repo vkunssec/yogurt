@@ -333,7 +333,8 @@ for (const theme of ['light', 'dark'] as const) test(`a failed export can be ret
     expect(await player.boundingBox()).toEqual(playerBefore)
     await page.screenshot({ path: info.outputPath(`toast-footer-${theme}-after.png`) })
     const panel = page.getByTestId('chat-panel')
-    await page.keyboard.press('Meta+j')
+    await page.getByTestId('ask-dock-input').fill('When does it ship?')
+    await page.getByTestId('ask-dock-input').press('Enter')
     await expect(panel).toBeVisible()
     await page.getByTestId('share-button').click()
     await page.getByTestId('share-export').click()
@@ -364,7 +365,9 @@ for (const theme of ['light', 'dark'] as const) test(`a failed export can be ret
       el.animate = (...args) => { const slide = animate(...args); slides.push(slide); return slide }
       return slides
     })
-    await page.keyboard.press('Meta+j')
+    await page.getByTestId('ask-dock-input').fill('When does it ship?')
+    await page.getByTestId('ask-dock-input').press('Enter')
+    await expect(panel).toBeVisible()
     await expectBesideAsk(toast)
     await page.screenshot({ path: info.outputPath(`toast-ask-open-${theme}.png`) })
     const docked = (await toast.boundingBox())!
@@ -372,7 +375,7 @@ for (const theme of ['light', 'dark'] as const) test(`a failed export can be ret
     const closing = await panel.evaluateHandle(el => {
       el.querySelector<HTMLButtonElement>('[data-testid=chat-close]')!.click()
       const nodes = [document.querySelector('.app-toast-viewport')!, el.querySelector('.chat-morph-surface')!,
-        el.querySelector('.chat-panel-contents')!, document.getElementById('meeting-ask')!]
+        el.querySelector('.chat-panel-contents')!, document.querySelector('.ask-dock-box')!]
       const animations = nodes.flatMap(node => node.getAnimations())
       for (const animation of animations) { animation.pause(); animation.currentTime = 60 }
       return animations

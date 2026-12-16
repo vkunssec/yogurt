@@ -288,11 +288,10 @@ test('a follow-up email can still be requested through the ordinary Ask composer
   const { app, page } = await launch()
   try {
     await finished(app, page)
-    await page.getByTestId('chat-open').click()
+    await page.getByTestId('ask-dock-input').fill('Write a follow-up email')
+    await page.getByTestId('ask-dock-input').press('Enter')
     await expect(page.getByTestId('chat-input')).toHaveAttribute('placeholder', 'Ask anything')
     await expect(page.getByTestId('chat-follow-up')).toHaveCount(0)
-    await page.getByTestId('chat-input').fill('Write a follow-up email')
-    await page.getByTestId('chat-input').press('Enter')
     await expect(page.getByTestId('chat-question')).toContainText('follow-up email')
     await expect(page.getByTestId('chat-answer')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByTestId('note-topbar')).toBeVisible()

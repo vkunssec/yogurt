@@ -572,7 +572,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           {recording && recorder?.meetingId === id && <MicFeedback state={recorder.micState} paused={!!m.paused} />}
           {!recording && recorder?.meetingId === id && recorder.micState === 'unconfirmed' && <MicFeedback state="unconfirmed" />}
           {recording && hint && <RecordingHint hint={hint} />}
-          {createPortal(<div className="note-floating-ask"><Ask id={id} recording={recording} anchor={chatAnchor} onSource={onSource} /></div>, document.body)}
+          {createPortal(<div className="note-floating-ask"><Ask context={{ kind: 'meeting', id, title: m.title }} recording={recording} anchor={chatAnchor} onSource={onSource} /></div>, document.body)}
         </footer>
       </div>
       {deleting && <DeleteNote id={id} title={m.title} onDone={() => setDeleting(false)} />}

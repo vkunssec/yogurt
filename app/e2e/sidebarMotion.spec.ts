@@ -15,18 +15,17 @@ test('Ask opens in the note panel, and Command-J starts a conversation elsewhere
   const { app, page } = await launch()
   try {
     await expect(page.getByTestId('assistant-open')).toHaveCount(0)
-    // away from a note, ⌘J opens Chat across all meetings
-    await page.keyboard.press('Meta+j')
-    await expect.poll(() => page.evaluate(() => window.yogurt.nav.current())).toMatch(/^\/chat\/[^/]+$/)
-    await page.evaluate(() => window.yogurt.nav.go(''))
+    // on Meetings, ⌘J puts the caret in the Ask field
     await expect(page.getByTestId('home')).toBeVisible()
+    await page.keyboard.press('Meta+j')
+    await expect(page.getByTestId('ask-dock-input')).toBeFocused()
     await app.evaluate(() => (globalThis as unknown as { __fake__: { manyMeetings(o: { n: number; clean: boolean }): void } }).__fake__.manyMeetings({ n: 1, clean: true }))
     await page.reload()
     await page.getByTestId('past-note').click()
-    await expect(page.getByTestId('chat-open')).toBeVisible()
+    await expect(page.getByTestId('ask-dock')).toBeVisible()
     await expect(page.getByTestId('chat-input')).toHaveCount(0)
     await page.keyboard.press('Meta+j')
-    await expect(page.getByTestId('chat-input')).toBeFocused()
+    await expect(page.getByTestId('ask-dock-input')).toBeFocused()
     await page.keyboard.press('Meta+k')
     await expect(page.getByTestId('search-input')).toBeVisible()
     await page.keyboard.press('Meta+j')
@@ -148,10 +147,11 @@ test('opening and closing the sidebar keeps the same transcript, title and note 
         await expect(input).toBeFocused()
         await expect(input).toHaveValue(title)
         await input.press('Escape')
-        await page.getByTestId('chat-open').click()
+        await page.getByTestId('ask-dock-input').fill('What was decided?')
+        await page.getByTestId('ask-dock-input').press('Enter')
         await expect(page.getByTestId('chat-input')).toBeFocused()
         await page.getByTestId('chat-input').press('Escape')
-        await expect(page.getByTestId('chat-open')).toBeFocused()
+        await expect(page.getByTestId('ask-dock-input')).toBeFocused()
       }
     }
   } finally { await app.close() }

@@ -176,11 +176,10 @@ it('unions live folder membership without duplicates or widening an empty/delete
   expect(chipScope([], () => true, () => [])).toBeUndefined()
 })
 
-it('focuses the composer on both Ask routes and opens Ask in context elsewhere', () => {
-  for (const route of ['/chat', '/chat/c']) expect(askDestination(route)).toEqual({ kind: 'focus' })
-  expect(askDestination('/note/n')).toEqual({ kind: 'panel' })
-  expect(askDestination('/folder/f')).toEqual({ kind: 'conversation', chips: [{ kind: 'folder', id: 'f' }] })
-  for (const route of ['', '/trash', '/settings']) expect(askDestination(route)).toEqual({ kind: 'conversation', chips: [] })
+it('focuses the Ask field on Meetings, folders and notes, the composer on the Ask routes, and opens Ask elsewhere', () => {
+  for (const route of ['/chat', '/chat/c']) expect(askDestination(route)).toEqual({ kind: 'focus', id: 'library-question' })
+  for (const route of ['', '/note/n', '/folder/f']) expect(askDestination(route)).toEqual({ kind: 'focus', id: 'ask-question' })
+  for (const route of ['/trash', '/settings']) expect(askDestination(route)).toEqual({ kind: 'conversation', chips: [] })
 })
 
 it('finds a mention at the caret without treating emails as chips or consuming text after the caret', () => {

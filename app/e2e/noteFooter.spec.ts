@@ -41,8 +41,8 @@ test('one title-bar recorder and window-corner Ask stay usable at minimum size, 
     await expect(controls.getByTestId('note-stop')).toBeVisible()
     await expect(recorder).toHaveCSS('border-top-width', '1px')
     await expect(controls.getByTestId('note-stop')).toHaveCSS('border-top-width', '0px')
-    await expect(header.getByTestId('chat-open')).toHaveCount(0)
-    await expect(page.locator('.note-floating-ask').getByTestId('chat-open')).toContainText('⌘J')
+    await expect(header.getByTestId('ask-dock')).toHaveCount(0)
+    await expect(page.locator('.note-floating-ask').getByTestId('ask-dock')).toBeVisible()
     await expect.poll(async () => Number(await page.getByTestId('note-wave').getAttribute('data-level')), { timeout: 15_000 }).toBeGreaterThan(0.05)
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
@@ -54,7 +54,7 @@ test('one title-bar recorder and window-corner Ask stay usable at minimum size, 
         await page.setViewportSize({ width: 720, height: 520 })
         await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720)
         await expect(page.getByTestId('workspace')).toHaveClass(/sidebar-collapsed/)
-        const targets = [open, mic, page.getByTestId('note-pause'), page.getByTestId('note-stop'), page.getByTestId('rec-mic-chip'), page.getByTestId('chat-open'), page.getByTestId('note-transcript-toggle'), page.getByTestId('note-notes-tab')]
+        const targets = [open, mic, page.getByTestId('note-pause'), page.getByTestId('note-stop'), page.getByTestId('rec-mic-chip'), page.getByTestId('ask-dock'), page.getByTestId('note-transcript-toggle'), page.getByTestId('note-notes-tab')]
         for (const target of targets) {
           await expect(target).toBeInViewport()
           const box = (await target.boundingBox())!
@@ -63,7 +63,7 @@ test('one title-bar recorder and window-corner Ask stay usable at minimum size, 
           expect(box.height).toBeGreaterThanOrEqual(28)
         }
         const askAtCorner = async () => {
-          await expect.poll(() => page.getByTestId('chat-open').evaluate(el => {
+          await expect.poll(() => page.getByTestId('ask-dock').evaluate(el => {
             const anchor = el.closest('.note-floating-ask')!, box = el.getBoundingClientRect()
             const rtl = getComputedStyle(anchor).direction === 'rtl'
             return {
@@ -114,7 +114,7 @@ test('one title-bar recorder and window-corner Ask stay usable at minimum size, 
     await page.keyboard.press('Tab')
     await expect(page.getByTestId('note-stop')).toBeFocused()
     await page.keyboard.press('Meta+j')
-    await expect(page.getByTestId('chat-input')).toBeFocused()
+    await expect(page.getByTestId('ask-dock-input')).toBeFocused()
   } finally { await app.close() }
 })
 

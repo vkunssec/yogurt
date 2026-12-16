@@ -66,9 +66,8 @@ test('deleting audio asks first, preserves the note and search, and survives Tra
     await page.getByRole('tab', { name: 'Transcript', exact: true }).click()
     await expect(page.getByTestId('transcript-line')).toHaveCount(8)
     await expect(page.getByTestId('player')).toHaveCount(0)
-    await page.getByTestId('chat-open').click()
-    await page.getByTestId('chat-input').fill('What was discussed?')
-    await page.getByTestId('chat-input').press('Enter')
+    await page.getByTestId('ask-dock-input').fill('What was discussed?')
+    await page.getByTestId('ask-dock-input').press('Enter')
     await expect.poll(async () => (await page.evaluate(id => window.yogurt.chat.get(id), id))?.turns.at(-1)?.answer, { timeout: 30_000 }).toBeTruthy()
     expect((await page.evaluate(() => window.yogurt.search.query('launch'))).some(hit => hit.meetingId === id)).toBe(true)
   } finally { await app.close() }

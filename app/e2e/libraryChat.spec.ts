@@ -184,10 +184,12 @@ test('a follow-up stays in the chat; New chat starts another; chats can be renam
   } finally { await app.close() }
 })
 
-test('a stop keeps what was written; ⌘J from anywhere comes to Chat', async () => {
+test('a stop keeps what was written; ⌘J from a page without its own Ask comes to Chat', async () => {
   const { app, page } = await launch({ YOGURT_FAKE_LLM_MS: '300' })
   try {
     await fake(app, 'chatMeetings')
+    // Meetings, folders and notes keep ⌘J in their own corner field; Trash has none, so ⌘J comes to Chat
+    await fake(app, 'go', '/trash')
     await page.keyboard.press('Meta+j')
     await expect(page.getByTestId('chat-page')).toBeVisible()
     const input = page.getByTestId('chat-page-input')

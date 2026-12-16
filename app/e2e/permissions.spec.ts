@@ -494,9 +494,9 @@ test('menu bar: the meeting heading is informational, Join records its prepared 
     await expect(page.getByTestId('note-title')).toHaveText('Launch planning')
     await expect(page.getByTestId('note-start')).toBeVisible()
     const route = await page.evaluate(() => window.yogurt.nav.current())
+    // Ask from the menu bar is ⌘J: on the note it goes to the note's own field
     await fake(app, 'trayClick', 'ask')
-    await expect(page.getByTestId('chat-panel')).toBeVisible()
-    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('ask-dock-input')).toBeFocused()
     await fake(app, 'trayClick', 'settings')
     await expect(page.getByTestId('settings')).toBeVisible()
     await closeSettings(page)
@@ -514,6 +514,7 @@ test('menu bar: the meeting heading is informational, Join records its prepared 
     await fake(app, 'trayClick', 'stop')
     await page.getByTestId('nav-home').click()
     await fake(app, 'trayClick', 'ask')
-    await expect(page.getByTestId('chat-page')).toBeVisible()
+    await expect(page.getByTestId('home')).toBeVisible()
+    await expect(page.getByTestId('ask-dock-input')).toBeFocused()
   } finally { await app.close() }
 })
